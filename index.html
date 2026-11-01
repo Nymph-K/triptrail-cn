@@ -217,6 +217,35 @@
             <option value="3:4" data-i18n="mediaRatio34">统一 3:4 竖版</option>
           </select>
         </label>
+        <details id="default-icon" class="default-icon">
+          <summary>
+            <span class="icon-label" data-i18n="defaultIconTitle">默认交通工具图标</span>
+            <span class="icon-preview" id="default-icon-preview"></span>
+            <span class="icon-summary" id="default-icon-summary"></span>
+          </summary>
+          <div class="icon-settings">
+            <div class="icon-actions">
+              <button type="button" class="btn btn-ghost small" id="btn-default-icon-upload" data-i18n="iconUpload">上传图标</button>
+              <button type="button" class="btn btn-ghost small hidden" id="btn-default-icon-clear" data-i18n="iconClear">清除图标</button>
+              <input type="text" class="icon-emoji-input" id="inp-default-icon-emoji" maxlength="12" data-i18n-placeholder="iconEmojiPh" placeholder="或输入 emoji" />
+            </div>
+            <div class="icon-row">
+              <label><span data-i18n="iconSize">大小</span> <input type="number" id="inp-default-icon-size" min="16" max="140" step="1" value="48" disabled /> px</label>
+              <label><span data-i18n="iconFacing">原始朝向</span>
+                <select id="sel-default-icon-facing" disabled>
+                  <option value="right" data-i18n="iconFacingRight">朝右</option>
+                  <option value="left" data-i18n="iconFacingLeft">朝左</option>
+                  <option value="up" data-i18n="iconFacingUp">朝上</option>
+                </select>
+              </label>
+            </div>
+            <div class="icon-row checks">
+              <label class="check"><input type="checkbox" id="chk-default-icon-flip" disabled /> <span data-i18n="iconAutoFlip">东西向自动翻转</span></label>
+              <label class="check"><input type="checkbox" id="chk-default-icon-rotate" disabled /> <span data-i18n="iconRotate">随路线切线旋转</span></label>
+            </div>
+            <p class="hint" data-i18n="defaultIconHint">未单独设置图标的段会使用此默认图标；每段单独设置优先。</p>
+          </div>
+        </details>
       </section>
 
       <!-- China display -->

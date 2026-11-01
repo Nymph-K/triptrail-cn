@@ -29,6 +29,7 @@ function savePrefs() {
       cityLevel: settings.cityLevel, cities: settings.cities, borders: settings.borders,
       mediaInterval: settings.mediaInterval, mediaRatio: settings.mediaRatio,
       resourceRoot: settings.resourceRoot,
+      defaultIcon: serializeIcon(settings.defaultIcon),
     }));
   } catch { /* private mode */ }
 }
@@ -148,6 +149,7 @@ const settings = {
   mediaInterval: clamp(Number(PREFS.mediaInterval) || 3, 1, 10),
   mediaRatio: MEDIA_RATIOS.includes(PREFS.mediaRatio) ? PREFS.mediaRatio : 'original',
   resourceRoot: typeof PREFS.resourceRoot === 'string' ? PREFS.resourceRoot : '',
+  defaultIcon: null,
   title: t('defaultTitle'),
   subtitle: t('defaultSubtitle'),
   watermark: '',
@@ -1234,17 +1236,20 @@ function mediaPlayDurationMs(media) {
   return 0;
 }
 
-// Each card owns a time slot. Static images use the configured interval. A
-// dynamic item gets at least its own full playback time, plus room for the
-// slide-to-back transition, so a video/GIF is never cut off mid-play.
+// Each card owns a time slot: a full display phase followed by a separate
+// transition. The transition must not eat into the display time, otherwise
+// the first card (which has no preceding transition to peek through) appears
+// shorter than every later card.
 function mediaTimingFor(stop) {
   const interval = mediaIntervalMs(stop);
   const transition = clamp(Math.round(interval * 0.22), 160, 720);
-  return (stop.media || []).map(m => {
+  const media = stop.media || [];
+  return media.map((m, i) => {
     const dynamic = m.kind === 'gif' || m.kind === 'video' || m.kind === 'live';
     const play = dynamic ? mediaPlayDurationMs(m) : 0;
-    const duration = dynamic ? Math.max(interval, play + transition) : interval;
-    return { duration, transition: Math.min(transition, Math.round(duration * 0.4)) };
+    const display = dynamic ? Math.max(interval, play) : interval;
+    const trans = i < media.length - 1 ? Math.min(transition, Math.round(display * 0.4)) : 0;
+    return { display, transition: trans, duration: display + trans };
   });
 }
 
@@ -1286,7 +1291,8 @@ function needsRealtimeMedia() {
   return stops.some(s =>
     (s.media || []).some(m =>
       m.kind === 'video' || m.kind === 'live' || (m.kind === 'gif' && !m.frames))
-    || (s.icon && s.icon.kind === 'gif' && !s.icon.frames));
+    || (s.icon && s.icon.kind === 'gif' && !s.icon.frames))
+    || (settings.defaultIcon && settings.defaultIcon.kind === 'gif' && !settings.defaultIcon.frames);
 }
 
 /* ============================================================ per-leg custom vehicle icons */
@@ -1390,15 +1396,95 @@ async function createIconFromFile(file) {
   return icon;
 }
 
-function setEmojiIcon(stop, text) {
+const DEFAULT_ICON_TARGET = '__default__';
+
+function emojiIconConfig(text, previous) {
   const emoji = String(text || '').trim().slice(0, 12);
-  if (!emoji) return;
-  stop.icon = {
+  if (!emoji) return null;
+  return {
     ...defaultIconConfig(), kind: 'emoji', emoji, dataUrl: '', img: null, frames: null,
-    size: stop.icon?.size || 48,
-    baseFacing: stop.icon?.baseFacing || 'right',
-    autoFlip: stop.icon?.autoFlip !== false,
-    rotate: !!stop.icon?.rotate,
+    size: previous?.size || 48,
+    baseFacing: previous?.baseFacing || 'right',
+    autoFlip: previous?.autoFlip !== false,
+    rotate: !!previous?.rotate,
+  };
+}
+
+function setEmojiIcon(stop, text) {
+  const icon = emojiIconConfig(text, stop.icon);
+  if (icon) stop.icon = icon;
+}
+
+function renderDefaultIconEditor() {
+  const box = $('#default-icon');
+  if (!box) return;
+  const icon = settings.defaultIcon;
+  const size = icon ? clamp(Number(icon.size) || 48, 16, 140) : 48;
+  const facing = icon ? icon.baseFacing : 'right';
+  const emoji = icon && icon.kind === 'emoji' ? icon.emoji : '';
+  box.classList.toggle('has-icon', !!icon);
+  $('#default-icon-preview').innerHTML = iconPreviewHtml(icon);
+  $('#default-icon-summary').textContent = icon
+    ? (icon.kind === 'emoji' ? icon.emoji : (icon.name || t('iconDefault')))
+    : t('defaultIconNone');
+  $('#inp-default-icon-emoji').value = emoji;
+  $('#inp-default-icon-size').value = String(size);
+  $('#sel-default-icon-facing').value = facing;
+  $('#chk-default-icon-flip').checked = icon ? icon.autoFlip !== false : true;
+  $('#chk-default-icon-rotate').checked = icon ? !!icon.rotate : false;
+  $('#btn-default-icon-clear').classList.toggle('hidden', !icon);
+  const disabled = !icon;
+  $('#inp-default-icon-size').disabled = disabled;
+  $('#sel-default-icon-facing').disabled = disabled;
+  $('#chk-default-icon-flip').disabled = disabled || !!(icon && icon.rotate);
+  $('#chk-default-icon-rotate').disabled = disabled;
+}
+
+function wireDefaultIconEditor() {
+  if (!$('#default-icon')) return;
+  $('#btn-default-icon-upload').onclick = () => {
+    iconTargetId = DEFAULT_ICON_TARGET;
+    $('#file-icon').click();
+  };
+  $('#btn-default-icon-clear').onclick = () => {
+    settings.defaultIcon = null;
+    savePrefs();
+    renderDefaultIconEditor();
+    renderStops();
+  };
+  const emoji = $('#inp-default-icon-emoji');
+  emoji.onchange = () => {
+    const v = emoji.value.trim();
+    if (v) settings.defaultIcon = emojiIconConfig(v, settings.defaultIcon);
+    else if (settings.defaultIcon && settings.defaultIcon.kind === 'emoji') settings.defaultIcon = null;
+    savePrefs();
+    renderDefaultIconEditor();
+    renderStops();
+  };
+  emoji.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); emoji.blur(); }
+  };
+  $('#inp-default-icon-size').onchange = () => {
+    if (!settings.defaultIcon) return;
+    settings.defaultIcon.size = clamp(parseFloat($('#inp-default-icon-size').value) || 48, 16, 140);
+    savePrefs();
+  };
+  $('#sel-default-icon-facing').onchange = () => {
+    if (!settings.defaultIcon) return;
+    const v = $('#sel-default-icon-facing').value;
+    settings.defaultIcon.baseFacing = ICON_FACINGS.has(v) ? v : 'right';
+    savePrefs();
+  };
+  $('#chk-default-icon-flip').onchange = () => {
+    if (!settings.defaultIcon) return;
+    settings.defaultIcon.autoFlip = $('#chk-default-icon-flip').checked;
+    savePrefs();
+  };
+  $('#chk-default-icon-rotate').onchange = () => {
+    if (!settings.defaultIcon) return;
+    settings.defaultIcon.rotate = $('#chk-default-icon-rotate').checked;
+    savePrefs();
+    renderDefaultIconEditor();
   };
 }
 
@@ -1415,6 +1501,10 @@ function legDirectionInfo(leg) {
     eastWest: Math.abs(eastKm) >= Math.max(1, Math.abs(northKm) * 0.25),
     bearing: bearingDeg([from.lng, from.lat], [to.lng, to.lat]),
   };
+}
+
+function effectiveVehicleIcon(leg) {
+  return (leg && leg.to && leg.to.icon) || settings.defaultIcon || null;
 }
 
 function customIconTransform(icon, leg, heading) {
@@ -1454,6 +1544,7 @@ function esc(str) {
 
 function legIconControls(s) {
   const icon = s.icon;
+  const effective = icon || settings.defaultIcon;
   const disabled = icon ? '' : 'disabled';
   const autoDisabled = !icon || (icon && icon.rotate) ? 'disabled' : '';
   const size = icon ? clamp(Number(icon.size) || 48, 16, 140) : 48;
@@ -1461,12 +1552,12 @@ function legIconControls(s) {
   const emoji = icon && icon.kind === 'emoji' ? icon.emoji : '';
   const summary = icon
     ? (icon.kind === 'emoji' ? icon.emoji : (icon.name || t('vehicleIcon')))
-    : t('iconDefault');
+    : (settings.defaultIcon ? t('defaultIconUsing') : t('iconDefault'));
   return `
-    <details class="leg-icon ${icon ? 'has-icon' : ''}" ${icon ? 'open' : ''}>
+    <details class="leg-icon ${icon ? 'has-icon' : (effective ? 'uses-default' : '')}" ${icon ? 'open' : ''}>
       <summary>
         <span class="icon-label">${esc(t('vehicleIcon'))}</span>
-        <span class="icon-preview">${iconPreviewHtml(icon)}</span>
+        <span class="icon-preview">${iconPreviewHtml(effective)}</span>
         <span class="icon-summary">${esc(summary)}</span>
       </summary>
       <div class="icon-settings">
@@ -2450,6 +2541,7 @@ function configPayload() {
       title: settings.title, subtitle: settings.subtitle, watermark: settings.watermark,
       format: settings.format, quality: settings.quality,
       resourceRoot: settings.resourceRoot || '',
+      defaultIcon: serializeIcon(settings.defaultIcon),
       music: musicFileName ? { name: musicFileName, path: musicPath || '' } : null,
     },
     stops: stops.map(s => ({
@@ -2543,6 +2635,7 @@ async function loadConfigFile(file) {
     settings.watermark = typeof s.watermark === 'string' ? s.watermark : '';
     settings.format = s.format === 'webm' ? 'webm' : 'mp4';
     settings.quality = Number(s.quality) === 2 ? 2 : 1;
+    settings.defaultIcon = deserializeIcon(s.defaultIcon);
     if (typeof s.resourceRoot === 'string' && fsIsAbsolute(s.resourceRoot)) settings.resourceRoot = s.resourceRoot;
     savePrefs();
 
@@ -2647,6 +2740,7 @@ async function loadConfigFile(file) {
     $('#sel-format').value = settings.format;
     $('#sel-quality').value = String(settings.quality);
     applyInitialControls();
+    renderDefaultIconEditor();
     $('#pace-val').textContent = paceLabel();
     updateMediaIntervalLabel();
     layoutStage();
@@ -3794,28 +3888,32 @@ function drawMediaStack(ctx, W, H, s) {
   const fallbackTransition = clamp(Math.round(interval * 0.22), 160, 720);
   const slots = (anim.mediaSlots && anim.mediaSlots.length === n)
     ? anim.mediaSlots
-    : stack.map(() => ({ duration: interval, transition: fallbackTransition }));
-  let k = 0, local = 0, slot = slots[0], acc = 0;
+    : stack.map((m, i) => {
+      const trans = i < n - 1 ? fallbackTransition : 0;
+      return { display: interval, transition: trans, duration: interval + trans };
+    });
+  let k = 0, localMs = 0, slot = slots[0], acc = 0;
   for (let i = 0; i < n; i++) {
     const dur = Math.max(1, slots[i].duration || interval);
     if (elapsed < acc + dur || i === n - 1) {
       k = i;
-      local = clamp((elapsed - acc) / dur, 0, 1);
+      localMs = clamp(elapsed - acc, 0, dur);
       slot = slots[i];
       break;
     }
     acc += dur;
   }
-  const slotTime = local * Math.max(1, slot.duration || interval);
-  const transition = clamp((slot.transition || fallbackTransition) / Math.max(1, slot.duration || interval), 0, 0.4);
+  const displayMs = Math.max(1, slot.display || Math.max(1, (slot.duration || interval) - (slot.transition || 0)));
+  const transMs = Math.max(0, Number(slot.transition) || 0);
+  const slotTime = localMs;
   let incoming = k, outgoing = null, e = 0;
   // Do not wrap the last item back to the first. The final card simply holds
   // until the timeline leaves this stop and starts the next leg.
   const isFinalSlot = k === n - 1;
-  if (n > 1 && !isFinalSlot && transition > 0 && local > 1 - transition) {
+  if (n > 1 && !isFinalSlot && transMs > 0 && localMs > displayMs) {
     outgoing = k;
     incoming = (k + 1) % n;
-    e = (local - (1 - transition)) / transition;
+    e = clamp((localMs - displayMs) / transMs, 0, 1);
   }
   const topMedia = stack[incoming];
   if (topMedia && (topMedia.kind === 'video' || topMedia.kind === 'live')) activateMediaVideo(topMedia);
@@ -3842,8 +3940,9 @@ function drawMediaStack(ctx, W, H, s) {
     const item = order[i];
     const cfg = stackTransform(item.depth + shift, s);
     const g = geometry(item.idx);
+    const itemTime = (outgoing != null && item.idx === incoming) ? 0 : slotTime;
     drawMediaCard(ctx, stop, stack[item.idx], item.idx, n, cx + cfg.dx, cy + cfg.dy,
-      g.w * cfg.scale, g.h * cfg.scale, g.frame, g.band, 1, cfg.rot, slotTime, item.idx === incoming);
+      g.w * cfg.scale, g.h * cfg.scale, g.frame, g.band, 1, cfg.rot, itemTime, item.idx === incoming);
   }
   if (outgoing != null) {
     const cfg = stackTransform(0, s);
@@ -3911,7 +4010,7 @@ function drawScene(ctx, W, H, dpr) {
   if (anim.marker && (anim.phase === 'leg' || anim.phase === 'pause')) {
     const [x, y] = project(anim.marker[0], anim.marker[1], dpr);
     const leg = anim.legs[anim.legIndex] || null;
-    const customIcon = leg && leg.to && leg.to.icon;
+    const customIcon = effectiveVehicleIcon(leg);
     if (!(customIcon && drawCustomMarker(ctx, x, y, s, customIcon, leg))) {
       const mode = MODES[anim.markerMode] || {};
       const alt = mode.directional ? (anim.alt || 0) : 0;
@@ -4178,6 +4277,7 @@ function applyLanguage(initial = false) {
   $('#pace-val').textContent = paceLabel();
   updateMediaIntervalLabel();
   updateRegionUI(false);
+  renderDefaultIconEditor();
   renderStops();
   renderCustomPlaces();
   schedulePlaceLayer();
@@ -4258,6 +4358,7 @@ function applyInitialControls() {
 }
 
 function wire() {
+  wireDefaultIconEditor();
   $('#btn-add').onclick = () => doSearch(true);
   let searchTimer = 0;
   const searchInput = $('#inp-search');
@@ -4341,11 +4442,12 @@ function wire() {
   $('#file-icon').onchange = async e => {
     const file = e.target.files[0];
     e.target.value = '';
+    const isDefault = iconTargetId === DEFAULT_ICON_TARGET;
     const s = stops.find(x => x.id === iconTargetId);
-    if (!file || !s) return;
+    if (!file || (!s && !isDefault)) return;
     loading(true, t('iconLoading'));
     try {
-      const previous = s.icon;
+      const previous = isDefault ? settings.defaultIcon : s.icon;
       const next = await createIconFromFile(file);
       if (previous) {
         next.size = previous.size;
@@ -4353,8 +4455,15 @@ function wire() {
         next.autoFlip = previous.autoFlip;
         next.rotate = previous.rotate;
       }
-      s.icon = next;
-      renderStops();
+      if (isDefault) {
+        settings.defaultIcon = next;
+        savePrefs();
+        renderDefaultIconEditor();
+        renderStops();
+      } else {
+        s.icon = next;
+        renderStops();
+      }
       toast(t('iconLoaded', { name: file.name }));
     } catch (err) {
       console.warn('icon load failed:', err);
@@ -4465,7 +4574,14 @@ function wire() {
 /* ============================================================ boot */
 function boot() {
   window.addEventListener('unhandledrejection', e => console.warn('unhandled rejection:', e.reason));
-  probeFileApi();
+  probeFileApi().then(() => {
+    if (!settings.defaultIcon && PREFS.defaultIcon) {
+      settings.defaultIcon = deserializeIcon(PREFS.defaultIcon);
+      savePrefs();
+      renderDefaultIconEditor();
+      renderStops();
+    }
+  });
   applyLanguage(true);
   settings.title = $('#inp-title').value;
   settings.subtitle = $('#inp-subtitle').value;
