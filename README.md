@@ -35,7 +35,7 @@ TripTrail 是一个纯前端的旅行地图动画工作室：选择途经点，�
 - **9 种地图样式**：高德中文路网、高德卫星、Esri 卫星、Voyager、Eclipse、Dark Matter、Liberty、Fiord、Positron。
 - **离线中国地点库**：3,200 个城市/区县 + 522 个景点，支持中文、拼音、英文搜索，如 `杭州`、`hangzhou`、`西湖`、`故宫`、`鹿回头`。
 - **城市分级显示**：省会/直辖市 → 地级市 → 区县随缩放逐级出现，可选“自动分级 / 仅省会 / 省会+地级市 / 全部”。
-- **途经点始终置顶**：城市标注之上始终绘制所有途经点，预览和导出视频中都保留。
+- **途经点渐进显示**：编辑时显示全部途经点；播放/导出时只显示已经到达和当前到达的途经点，未来点不会提前出现。途经点仍始终绘制在城市标注之上。
 - **自定义地点完整增删改查**：输入名称、经纬度落点；列表支持编辑、删除、搜索；修改地点时关联途经点同步更新。
 - **自定义地点 JSON**：UTF-8 明文保存/加载，支持合并或覆盖，兼容 `places` 对象、纯数组和 UTF-8 BOM。
 - **项目配置文件（绝对路径链接）**：保存/载入 `.triptrail.json`，包含标题、途经点、交通方式、**每段路程时长**、图标、地图与媒体设置；照片、视频、GIF、图标和音乐以**绝对路径链接**记录，载入时由本地服务恢复。
@@ -227,6 +227,7 @@ This repository is an independent, Chinese-first fork of [Fangyuan025/triptrail]
 - **9 basemaps**: AMap road, AMap satellite, Esri satellite, Voyager, Eclipse, Dark Matter, Liberty, Fiord and Positron.
 - **Offline China place index**: 3,200 cities/districts and 522 attractions with Chinese, pinyin and English search.
 - **Tiered city labels**: capitals → prefectures → districts, with four display levels; waypoints always stay above city labels.
+- **Progressive waypoints**: editing shows every stop; preview/export reveals only reached stops plus the stop currently being reached, so future waypoints never appear early.
 - **Custom places CRUD**: add, list, edit, delete and search custom name/lng/lat places; linked stops update with the place.
 - **Plaintext custom-place JSON**: UTF-8 export/import, merge or replace, object/array formats and BOM support.
 - **Project config with absolute-path links**: save/load titles, stops, transport, **per-leg duration**, icons, map settings, media timing/aspect and custom places in `.triptrail.json`. Photos, videos, GIFs, icons and music are stored as absolute paths and reopened by the local service.

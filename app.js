@@ -829,11 +829,18 @@ function drawCityLabels(ctx, W, H, dpr) {
   }
 }
 
+function visibleWaypointCount() {
+  if (!anim.playing) return stops.length;
+  return clamp(Number(anim.reached) || 0, 0, stops.length);
+}
+
 function drawWaypoints(ctx, W, H, dpr) {
-  stops.forEach((st, i) => {
-    if (occludedByGlobe(st.lng, st.lat)) return;
+  const limit = visibleWaypointCount();
+  for (let i = 0; i < limit; i++) {
+    const st = stops[i];
+    if (occludedByGlobe(st.lng, st.lat)) continue;
     const [x, y] = project(st.lng, st.lat, dpr);
-    if (x < -50 || x > W + 50 || y < -50 || y > H + 50) return;
+    if (x < -50 || x > W + 50 || y < -50 || y > H + 50) continue;
     ctx.beginPath(); ctx.arc(x, y, 7 * dpr, 0, Math.PI * 2);
     ctx.fillStyle = settings.accent;
     ctx.fill();
@@ -851,7 +858,7 @@ function drawWaypoints(ctx, W, H, dpr) {
       ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillText(label, lx + px, ly + (fs + py * 2) / 2);
     }
-  });
+  }
 }
 
 function drawMapLabels(ctx, W, H, dpr) {
