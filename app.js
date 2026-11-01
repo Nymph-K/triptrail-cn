@@ -29,7 +29,7 @@ function savePrefs() {
       cityLevel: settings.cityLevel, cities: settings.cities, borders: settings.borders,
       mediaInterval: settings.mediaInterval, mediaRatio: settings.mediaRatio,
       resourceRoot: settings.resourceRoot,
-      defaultIcon: serializeIcon(settings.defaultIcon),
+      defaultIcons: serializeDefaultIcons(),
     }));
   } catch { /* private mode */ }
 }
@@ -149,7 +149,7 @@ const settings = {
   mediaInterval: clamp(Number(PREFS.mediaInterval) || 3, 1, 10),
   mediaRatio: MEDIA_RATIOS.includes(PREFS.mediaRatio) ? PREFS.mediaRatio : 'original',
   resourceRoot: typeof PREFS.resourceRoot === 'string' ? PREFS.resourceRoot : '',
-  defaultIcon: null,
+  defaultIcons: {},
   title: t('defaultTitle'),
   subtitle: t('defaultSubtitle'),
   watermark: '',
@@ -207,6 +207,7 @@ let musicSize = 0;
 let lastVideo = null;
 let activeMediaVideo = null;
 let iconTargetId = null;
+let defaultIconMode = 'plane';
 const CHINA_BOUNDS = [[73, 3], [136, 54]];
 let customPlaces = (() => {
   try {
@@ -1292,7 +1293,7 @@ function needsRealtimeMedia() {
     (s.media || []).some(m =>
       m.kind === 'video' || m.kind === 'live' || (m.kind === 'gif' && !m.frames))
     || (s.icon && s.icon.kind === 'gif' && !s.icon.frames))
-    || (settings.defaultIcon && settings.defaultIcon.kind === 'gif' && !settings.defaultIcon.frames);
+    || Object.values(settings.defaultIcons || {}).some(icon => icon && icon.kind === 'gif' && !icon.frames);
 }
 
 /* ============================================================ per-leg custom vehicle icons */
@@ -1328,6 +1329,38 @@ function serializeIcon(icon) {
     baseFacing: ICON_FACINGS.has(icon.baseFacing) ? icon.baseFacing : 'right',
     autoFlip: icon.autoFlip !== false, rotate: !!icon.rotate,
   };
+}
+
+function serializeDefaultIcons() {
+  const out = {};
+  for (const [mode, icon] of Object.entries(settings.defaultIcons || {})) {
+    const data = serializeIcon(icon);
+    if (data) out[mode] = data;
+  }
+  return out;
+}
+
+function defaultIconForMode(mode) {
+  return (settings.defaultIcons && settings.defaultIcons[mode]) || null;
+}
+
+function deserializeDefaultIcons(raw, legacy) {
+  const out = {};
+  if (raw && typeof raw === 'object') {
+    for (const mode of Object.keys(MODES)) {
+      const icon = deserializeIcon(raw[mode]);
+      if (icon) out[mode] = icon;
+    }
+  }
+  // v1.8 stored one global icon. Migrate it to every transport mode so old
+  // projects keep working; the per-mode editor can then refine each one.
+  if (!Object.keys(out).length && legacy) {
+    for (const mode of Object.keys(MODES)) {
+      const icon = deserializeIcon(legacy);
+      if (icon) out[mode] = icon;
+    }
+  }
+  return out;
 }
 
 function deserializeIcon(cfg) {
@@ -1418,15 +1451,23 @@ function setEmojiIcon(stop, text) {
 function renderDefaultIconEditor() {
   const box = $('#default-icon');
   if (!box) return;
-  const icon = settings.defaultIcon;
+  if (!MODES[defaultIconMode]) defaultIconMode = 'plane';
+  const modeSel = $('#sel-default-icon-mode');
+  modeSel.innerHTML = Object.keys(MODES).map(mode => {
+    const mark = defaultIconForMode(mode) ? ' ●' : '';
+    return `<option value="${mode}">${esc(modeLabel(mode) + mark)}</option>`;
+  }).join('');
+  modeSel.value = defaultIconMode;
+  const icon = defaultIconForMode(defaultIconMode);
   const size = icon ? clamp(Number(icon.size) || 48, 16, 140) : 48;
   const facing = icon ? icon.baseFacing : 'right';
   const emoji = icon && icon.kind === 'emoji' ? icon.emoji : '';
-  box.classList.toggle('has-icon', !!icon);
-  $('#default-icon-preview').innerHTML = iconPreviewHtml(icon);
-  $('#default-icon-summary').textContent = icon
+  const iconName = icon
     ? (icon.kind === 'emoji' ? icon.emoji : (icon.name || t('iconDefault')))
     : t('defaultIconNone');
+  box.classList.toggle('has-icon', !!icon);
+  $('#default-icon-preview').innerHTML = iconPreviewHtml(icon);
+  $('#default-icon-summary').textContent = `${modeLabel(defaultIconMode)} · ${iconName}`;
   $('#inp-default-icon-emoji').value = emoji;
   $('#inp-default-icon-size').value = String(size);
   $('#sel-default-icon-facing').value = facing;
@@ -1442,12 +1483,16 @@ function renderDefaultIconEditor() {
 
 function wireDefaultIconEditor() {
   if (!$('#default-icon')) return;
+  $('#sel-default-icon-mode').onchange = () => {
+    defaultIconMode = $('#sel-default-icon-mode').value;
+    renderDefaultIconEditor();
+  };
   $('#btn-default-icon-upload').onclick = () => {
     iconTargetId = DEFAULT_ICON_TARGET;
     $('#file-icon').click();
   };
   $('#btn-default-icon-clear').onclick = () => {
-    settings.defaultIcon = null;
+    delete settings.defaultIcons[defaultIconMode];
     savePrefs();
     renderDefaultIconEditor();
     renderStops();
@@ -1455,8 +1500,9 @@ function wireDefaultIconEditor() {
   const emoji = $('#inp-default-icon-emoji');
   emoji.onchange = () => {
     const v = emoji.value.trim();
-    if (v) settings.defaultIcon = emojiIconConfig(v, settings.defaultIcon);
-    else if (settings.defaultIcon && settings.defaultIcon.kind === 'emoji') settings.defaultIcon = null;
+    const current = defaultIconForMode(defaultIconMode);
+    if (v) settings.defaultIcons[defaultIconMode] = emojiIconConfig(v, current);
+    else if (current && current.kind === 'emoji') delete settings.defaultIcons[defaultIconMode];
     savePrefs();
     renderDefaultIconEditor();
     renderStops();
@@ -1465,24 +1511,28 @@ function wireDefaultIconEditor() {
     if (e.key === 'Enter') { e.preventDefault(); emoji.blur(); }
   };
   $('#inp-default-icon-size').onchange = () => {
-    if (!settings.defaultIcon) return;
-    settings.defaultIcon.size = clamp(parseFloat($('#inp-default-icon-size').value) || 48, 16, 140);
+    const icon = defaultIconForMode(defaultIconMode);
+    if (!icon) return;
+    icon.size = clamp(parseFloat($('#inp-default-icon-size').value) || 48, 16, 140);
     savePrefs();
   };
   $('#sel-default-icon-facing').onchange = () => {
-    if (!settings.defaultIcon) return;
+    const icon = defaultIconForMode(defaultIconMode);
+    if (!icon) return;
     const v = $('#sel-default-icon-facing').value;
-    settings.defaultIcon.baseFacing = ICON_FACINGS.has(v) ? v : 'right';
+    icon.baseFacing = ICON_FACINGS.has(v) ? v : 'right';
     savePrefs();
   };
   $('#chk-default-icon-flip').onchange = () => {
-    if (!settings.defaultIcon) return;
-    settings.defaultIcon.autoFlip = $('#chk-default-icon-flip').checked;
+    const icon = defaultIconForMode(defaultIconMode);
+    if (!icon) return;
+    icon.autoFlip = $('#chk-default-icon-flip').checked;
     savePrefs();
   };
   $('#chk-default-icon-rotate').onchange = () => {
-    if (!settings.defaultIcon) return;
-    settings.defaultIcon.rotate = $('#chk-default-icon-rotate').checked;
+    const icon = defaultIconForMode(defaultIconMode);
+    if (!icon) return;
+    icon.rotate = $('#chk-default-icon-rotate').checked;
     savePrefs();
     renderDefaultIconEditor();
   };
@@ -1504,7 +1554,10 @@ function legDirectionInfo(leg) {
 }
 
 function effectiveVehicleIcon(leg) {
-  return (leg && leg.to && leg.to.icon) || settings.defaultIcon || null;
+  const own = leg && leg.to && leg.to.icon;
+  if (own) return own;
+  const mode = leg && (leg.modeKey || (leg.to && leg.to.mode));
+  return defaultIconForMode(mode);
 }
 
 function customIconTransform(icon, leg, heading) {
@@ -1544,7 +1597,8 @@ function esc(str) {
 
 function legIconControls(s) {
   const icon = s.icon;
-  const effective = icon || settings.defaultIcon;
+  const modeDefault = defaultIconForMode(s.mode);
+  const effective = icon || modeDefault;
   const disabled = icon ? '' : 'disabled';
   const autoDisabled = !icon || (icon && icon.rotate) ? 'disabled' : '';
   const size = icon ? clamp(Number(icon.size) || 48, 16, 140) : 48;
@@ -1552,7 +1606,7 @@ function legIconControls(s) {
   const emoji = icon && icon.kind === 'emoji' ? icon.emoji : '';
   const summary = icon
     ? (icon.kind === 'emoji' ? icon.emoji : (icon.name || t('vehicleIcon')))
-    : (settings.defaultIcon ? t('defaultIconUsing') : t('iconDefault'));
+    : (modeDefault ? t('defaultIconUsing') : t('iconDefault'));
   return `
     <details class="leg-icon ${icon ? 'has-icon' : (effective ? 'uses-default' : '')}" ${icon ? 'open' : ''}>
       <summary>
@@ -2541,7 +2595,7 @@ function configPayload() {
       title: settings.title, subtitle: settings.subtitle, watermark: settings.watermark,
       format: settings.format, quality: settings.quality,
       resourceRoot: settings.resourceRoot || '',
-      defaultIcon: serializeIcon(settings.defaultIcon),
+      defaultIcons: serializeDefaultIcons(),
       music: musicFileName ? { name: musicFileName, path: musicPath || '' } : null,
     },
     stops: stops.map(s => ({
@@ -2635,7 +2689,11 @@ async function loadConfigFile(file) {
     settings.watermark = typeof s.watermark === 'string' ? s.watermark : '';
     settings.format = s.format === 'webm' ? 'webm' : 'mp4';
     settings.quality = Number(s.quality) === 2 ? 2 : 1;
-    settings.defaultIcon = deserializeIcon(s.defaultIcon);
+    settings.defaultIcons = deserializeDefaultIcons(s.defaultIcons, s.defaultIcon);
+    if (!settings.defaultIcons[defaultIconMode]) {
+      const firstMode = Object.keys(settings.defaultIcons)[0];
+      if (firstMode) defaultIconMode = firstMode;
+    }
     if (typeof s.resourceRoot === 'string' && fsIsAbsolute(s.resourceRoot)) settings.resourceRoot = s.resourceRoot;
     savePrefs();
 
@@ -4445,9 +4503,10 @@ function wire() {
     const isDefault = iconTargetId === DEFAULT_ICON_TARGET;
     const s = stops.find(x => x.id === iconTargetId);
     if (!file || (!s && !isDefault)) return;
+    const targetMode = defaultIconMode;
     loading(true, t('iconLoading'));
     try {
-      const previous = isDefault ? settings.defaultIcon : s.icon;
+      const previous = isDefault ? defaultIconForMode(targetMode) : s.icon;
       const next = await createIconFromFile(file);
       if (previous) {
         next.size = previous.size;
@@ -4456,7 +4515,7 @@ function wire() {
         next.rotate = previous.rotate;
       }
       if (isDefault) {
-        settings.defaultIcon = next;
+        settings.defaultIcons[targetMode] = next;
         savePrefs();
         renderDefaultIconEditor();
         renderStops();
@@ -4575,8 +4634,12 @@ function wire() {
 function boot() {
   window.addEventListener('unhandledrejection', e => console.warn('unhandled rejection:', e.reason));
   probeFileApi().then(() => {
-    if (!settings.defaultIcon && PREFS.defaultIcon) {
-      settings.defaultIcon = deserializeIcon(PREFS.defaultIcon);
+    if (!Object.keys(settings.defaultIcons).length && (PREFS.defaultIcons || PREFS.defaultIcon)) {
+      settings.defaultIcons = deserializeDefaultIcons(PREFS.defaultIcons, PREFS.defaultIcon);
+      if (!settings.defaultIcons[defaultIconMode]) {
+        const firstMode = Object.keys(settings.defaultIcons)[0];
+        if (firstMode) defaultIconMode = firstMode;
+      }
       savePrefs();
       renderDefaultIconEditor();
       renderStops();

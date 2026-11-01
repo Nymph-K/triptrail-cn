@@ -46,7 +46,7 @@ TripTrail 是一个纯前端的旅行地图动画工作室：选择途经点，�
 - **媒体比例**：支持“每张原始比例”或统一 3:2 / 4:3 / 16:9 / 1:1 / 3:4。
 - **GIF/视频修复**：GIF 用 `ImageDecoder` 逐帧解码；视频/Live 绘制到动画画布。含视频的行程自动用实时录制保证同步。
 - **每段交通工具图标**：支持透明 PNG、SVG、JPG、ICO、GIF（循环）和 Emoji；可设置 16–140 px 大小、原始朝向、东西向自动翻转和路线切线旋转。
-- **默认交通工具图标**：在“外观”里设置一次默认图标、大小和方向，所有未单独设置图标的段自动使用；每段单独设置优先。
+- **分交通工具默认图标**：在“外观”里为飞机、汽车、火车、大巴、轮船、自行车、步行等每种交通方式分别设置默认图标、大小和方向；未单独设置图标的段使用对应交通方式的默认图标，每段设置优先。
 - **首张媒体时长修复**：切换动画不再占用图片显示时间，第一张与后续图片都完整显示设定间隔。
 - **本地核心依赖**：MapLibre GL 与 MP4 muxer 放入 `vendor/`；零依赖 Node 静态服务器。
 
@@ -76,7 +76,7 @@ $env:PORT=8743; npm start
 2. 搜索城市、区县、景点，或点击地图落点；展开“自定义地点（增删改查）”可管理常用地点。
 3. 在每段交通方式下方填写 **路段时长**：留空自动，填写 1–120 秒则精确使用该时长。
 4. 点击途经点相机按钮添加图片/GIF/视频；同名 JPG/PNG + MOV/MP4 自动配成 Live Photo；缩略图可拖动排序。
-5. 在交通方式下方设置该段的交通工具图标；也可以先在“外观”里设置默认图标，尚未单独设置的段会自动使用它。
+5. 在交通方式下方设置该段的交通工具图标；也可以先在“外观”里按交通方式设置默认图标，尚未单独设置的段会自动使用对应方式的默认图标。
 6. 在“路线生成”输入整段行程，或导入 GPX/KML/GeoJSON。
 7. 在“外观”调整地图、画面比例、主题色、节奏、媒体停留和媒体比例。
 8. 点“预览”检查，点“录制视频”导出 MP4/WebM。
@@ -93,8 +93,8 @@ $env:PORT=8743; npm start
 
 ### 交通工具图标
 
-- **默认图标**：在“外观 → 默认交通工具图标”里上传 PNG/SVG/JPG/ICO/GIF、输入 Emoji，并设置大小和方向。没有单独图标的段都使用它。
-- **每段覆盖**：在每段交通方式下方的“交通工具图标”里单独上传后，该段使用自己的图标；点击“清除图标”可恢复默认。
+- **默认图标（按交通方式）**：在“外观 → 默认交通工具图标”里先选择飞机/汽车/火车等交通方式，再为该方式上传 PNG/SVG/JPG/ICO/GIF、输入 Emoji，并设置大小和方向。不同交通方式可以使用不同默认图标。
+- **每段覆盖**：在每段交通方式下方的“交通工具图标”里单独上传后，该段使用自己的图标；点击“清除图标”可恢复对应交通方式的默认图标。
 - **原始朝向**：朝右 / 朝左 / 朝上，用于描述素材本身的车头方向。
 - **东西向自动翻转**：关闭旋转时生效；整体东行朝右、西行朝左，南北向不强行翻转。
 - **随路线切线旋转**：开启后，侧视图标会先镜像保持正向，再按切线相对水平轴旋转（±90° 内，不会上下颠倒）；朝上图标准按切线全角度旋转。
@@ -126,7 +126,10 @@ $env:PORT=8743; npm start
   "version": 2,
   "settings": {
     "resourceRoot": "C:\\Users\\you\\Pictures\\Yunnan",
-    "defaultIcon": { "kind": "emoji", "emoji": "🚄", "size": 48, "baseFacing": "right", "autoFlip": true, "rotate": false },
+    "defaultIcons": {
+      "train": { "kind": "emoji", "emoji": "🚄", "size": 48, "baseFacing": "right", "autoFlip": true, "rotate": false },
+      "plane": { "kind": "emoji", "emoji": "✈️", "size": 46, "baseFacing": "right", "autoFlip": true, "rotate": false }
+    },
     "music": { "name": "theme.mp3", "path": "C:\\Users\\you\\Music\\theme.mp3" }
   },
   "stops": [
@@ -234,7 +237,7 @@ This repository is an independent, Chinese-first fork of [Fangyuan025/triptrail]
 - **First-card display fix**: the outgoing slide transition starts after the display phase, so the first photo stays on screen for the full configured interval like later cards.
 - **Configurable media aspect**: original per-item aspect, or uniform 3:2 / 4:3 / 16:9 / 1:1 / 3:4.
 - **Per-leg vehicle icons**: transparent PNG, SVG, JPG, ICO, looping GIF or Emoji; 16–140 px; art facing, east/west auto-flip and optional tangent rotation. Side-view art is mirrored upright, not rotated 180°.
-- **Default vehicle icon**: set one icon, size and direction under “Look”; every leg without its own icon uses it, while per-leg icons take priority.
+- **Default vehicle icon per mode**: choose plane/car/train/bus/boat/bike/walk in “Look” and set a separate default icon, size and direction for each; a leg without its own icon uses its mode's default.
 - **Local vendor assets**: MapLibre GL and MP4 muxer are bundled; the static server has no npm runtime dependencies.
 
 ### Quick start
@@ -259,7 +262,7 @@ Use `npm start` rather than opening `index.html` via `file://`; the map data and
 
 ### Default vehicle icon
 
-Set a default icon, size and direction once under **Look → Default vehicle icon**. Every leg without its own icon uses it automatically; a per-leg icon takes priority, and clearing that icon falls back to the default.
+Under **Look → Default vehicle icon**, choose a transport mode, then set its default icon, size and direction. Each mode can have a different icon. A leg without its own icon uses the default for its mode; a per-leg icon takes priority, and clearing that icon falls back to the mode default.
 
 ### Resource files and absolute paths
 
@@ -271,7 +274,10 @@ Photos, videos, GIFs, vehicle icons and background music are stored in the proje
   "version": 2,
   "settings": {
     "resourceRoot": "C:\\Users\\you\\Pictures\\Yunnan",
-    "defaultIcon": { "kind": "emoji", "emoji": "🚄", "size": 48, "baseFacing": "right", "autoFlip": true, "rotate": false },
+    "defaultIcons": {
+      "train": { "kind": "emoji", "emoji": "🚄", "size": 48, "baseFacing": "right", "autoFlip": true, "rotate": false },
+      "plane": { "kind": "emoji", "emoji": "✈️", "size": 46, "baseFacing": "right", "autoFlip": true, "rotate": false }
+    },
     "music": { "name": "theme.mp3", "path": "C:\\Users\\you\\Music\\theme.mp3" }
   },
   "stops": [
