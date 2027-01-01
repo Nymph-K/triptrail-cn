@@ -40,9 +40,12 @@
   - 中国底图：高德路网、高德卫星
   - **创意滤镜地图（基于高德无标注底图，GCJ-02 精准对齐）**：暗夜黑金、复古羊皮卷、水墨青绿、建筑蓝图（Cyanotype）
   - 世界底图：Esri 卫星、**Esri 国家地理**、**Esri 地形山影**、Voyager、Eclipse、Dark Matter、Liberty、Fiord、Positron
-- **6 种动态路线行进风格 + 3D 航线抬升**
-  - 极光流光（aurora）、霓虹彗星粒子（comet）、经典航线虚线（dash）、墨迹手绘笔触（ink）、铁轨双轨（带动态箭头）、彩虹渐变丝带
-  - 飞机航段自动呈现地面投影虚线与 3D 抛物线抬升高度感
+- **7 种动态路线行进风格 + 3D 航线抬升**
+  - 极光流光（aurora）、霓虹彗星粒子（comet）、经典航线虚线（dash）、墨迹手绘笔触（ink）、铁轨双轨（带动态箭头）、彩虹渐变丝带、**基础实线（纯色无特效）**
+  - 特效模式下飞机航段自动呈现地面投影虚线与 3D 抛物线抬升；基础实线模式为完全扁平纯色线条
+- **防空白块 & 防层级突变引擎（v2.1）**
+  - 3 种地图缩放策略：**巡航统一级别（默认）** / **全程锁定同级** / 逐段自适应缩放，避免跨瓦片层级带来的路网突变
+  - 播放前自动预加载全时间轴（含缩放过渡层）沿途瓦片，地图缓存扩容至 `8192`，城市标注随缩放平滑淡入淡出
 - **AI 艺术插画交通工具图标包 & 装饰素材**
   - 内置俯视喷气客机、中国高铁复兴号、复古旅行自行车、黄铜罗盘（随镜头旋转）、羊皮卷纹理，以及 SUV、房车、游船与朱砂山水印章
   - 仍保留每段自定义上传（PNG/SVG/JPG/GIF/ICO/Emoji）与分交通方式默认图标（优先级：单段自定义 > 方式默认 > AI 插画包 / 极简矢量）
@@ -121,7 +124,8 @@ scripts/            数据构建与 i18n 检查脚本
 
 - **6 One-Click Theme Presets** (with bespoke AI-generated preview covers): Cinematic, Vintage Atlas, Ink Wash, Cyber Neon, Pastel Journal, Aerial Explorer.
 - **15 Map Styles**: AMap road & satellite, **4 GCJ-02 accurate creative filter maps** (Dark Gold, Vintage Parchment, Ink Wash, Blueprint), Esri World Imagery / **NatGeo** / **World Topo**, Voyager, Eclipse, Dark Matter, Liberty, Fiord, Positron.
-- **6 Animated Route Trail Styles + 3D Flight Arc Lift**: Aurora ribbon, Neon Comet particles, Explorer Dash, Calligraphy Ink Brush, Railway Track (with animated chevrons), Rainbow Spectrum.
+- **7 Animated Route Trail Styles + 3D Flight Arc Lift**: Aurora ribbon, Neon Comet particles, Explorer Dash, Calligraphy Ink Brush, Railway Track (with animated chevrons), Rainbow Spectrum, and **Basic Solid Line** (flat solid color, no glow/gradient/particles/lift).
+- **Zero-Pop Zoom & Timeline Tile Prewarming (v2.1)**: Choose between **Unified Cruise Level** (default, keeps legs inside one integer tile pyramid), **Locked Single Level**, or Dynamic Per-Leg Zoom; preloads tiles across the full timeline (including zoom transitions) with an `8192` tile cache and smooth city label fade-in.
 - **AI Studio Vehicle Pack & Overlays**: Top-down jetliner, CRH high-speed train, touring bike, rotating antique compass rose, parchment grain, plus SUV, camper, ferry, and cinnabar mountain seal stamp.
 - **Redesigned 4-Tab Studio UI & Interactive Timeline**: `Route / Style / Assets / Export` tabs, colored segment scrubber with Play / **Pause / Resume**, seekable preview, live distance badge, and **HD PNG Snapshot** export.
 - **Cinematic Packaging**: 4 animated title styles, 3 live HUD telemetry styles, 3 collision-free waypoint pin styles, 3 photo card frames with **Ken Burns slow zoom**, animated **Outro Summary Card**, vignette, 2.35:1 letterbox, dynamic camera sway, 21:9 ultrawide aspect ratio.

@@ -212,6 +212,7 @@
               <option value="ink" data-i18n="trailInk">墨迹手绘（可变笔触）</option>
               <option value="track" data-i18n="trailTrack">铁轨双轨（动态箭头）</option>
               <option value="rainbow" data-i18n="trailRainbow">彩虹渐变丝带</option>
+              <option value="solid" data-i18n="trailSolid">基础实线（纯色无特效）</option>
             </select>
           </label>
 
@@ -274,6 +275,18 @@
         <!-- Camera & Atmosphere -->
         <section class="panel">
           <h2 data-i18n="atmosphere">镜头与氛围</h2>
+          <label class="field">
+            <span data-i18n="cameraZoomMode">地图缩放策略</span>
+            <select id="sel-camera-zoom">
+              <option value="unified" data-i18n="zoomUnified">巡航统一级别（防突变 · 推荐）</option>
+              <option value="locked" data-i18n="zoomLocked">全程锁定同级（零级别切换）</option>
+              <option value="dynamic" data-i18n="zoomDynamic">逐段自适应缩放</option>
+            </select>
+          </label>
+          <div class="row">
+            <label class="check"><input id="chk-prewarm" type="checkbox" checked /> <span data-i18n="prewarmTiles">播放前预加载沿途瓦片</span></label>
+          </div>
+          <p class="hint" data-i18n="cameraZoomHint">统一/锁定级别可避免跨瓦片层级带来的路网突变，预加载可显著减少空白块。</p>
           <div class="row">
             <label class="check"><input id="chk-vignette" type="checkbox" checked /> <span data-i18n="vignette">电影暗角</span></label>
             <label class="check"><input id="chk-letterbox" type="checkbox" /> <span data-i18n="letterbox">2.35:1 电影黑边</span></label>

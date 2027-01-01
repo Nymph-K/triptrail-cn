@@ -177,7 +177,8 @@
     ctx.lineJoin = 'round';
 
     const drawSingleLeg = (leg, endFrac, isCurrent) => {
-      const res = buildLegScreenPts(leg, endFrac, W, dpr, project, occludedByGlobe, !editMode);
+      const liftPlanes = !editMode && style !== 'solid';
+      const res = buildLegScreenPts(leg, endFrac, W, dpr, project, occludedByGlobe, liftPlanes);
       const { pts, shadowPts, last, lastLiftY } = res;
       if (pts.length < 2) return;
       if (isCurrent) {
@@ -388,6 +389,11 @@
           }
           dAcc -= seg;
         }
+      } else if (style === 'solid') {
+        // Basic flat solid line — no glow, no gradient, no casing, no particles
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 4 * dpr;
+        strokeSegments(ctx, pts);
       } else { // rainbow
         if (glow) {
           ctx.save();
@@ -417,7 +423,7 @@
       }
 
       // Radiant head orb when moving
-      if (isCurrent && tail) {
+      if (isCurrent && tail && style !== 'solid') {
         ctx.save();
         const r = style === 'comet' ? 11 * dpr : 7.5 * dpr;
         const rg = ctx.createRadialGradient(tail.x, tail.y, 0, tail.x, tail.y, r);

@@ -182,3 +182,68 @@ test('customIconTransform mirrors side-view art upright and rotates up-facing ar
   assert.equal(upRot.flip, false);
   assert.equal(upRot.rotation, 135);
 });
+
+test('solid trail style exists in themes.js and app.js', () => {
+  const themes = loadThemes();
+  assert.ok(themes.TRAIL_STYLES.some(s => s.id === 'solid'), 'themes.js must include solid trail style');
+  const ctx = loadPureAppHelpers();
+  assert.equal(vm.runInContext("TRAIL_STYLE_IDS.includes('solid')", ctx), true);
+});
+
+test('computeUnifiedBandZoom anchors at N + 0.25 keeping unified motion in one tile band', () => {
+  const ctx = loadPureAppHelpers();
+  for (const inputs of [[4.1, 4.9, 5.8], [3.0, 3.2], [6.8, 7.2, 8.9], [11.5]]) {
+    const z = ctx.computeUnifiedBandZoom(inputs, 3.0);
+    const n = Math.floor(z);
+    assert.equal(z, n + 0.25);
+    assert.ok(z - 0.10 > n && z + 0.15 < n + 0.5, `band motion [${z - 0.10}, ${z + 0.15}] must stay in (${n}, ${n + 0.5})`);
+  }
+});
+
+test('buildTimeline enforces locked and unified camera zoom modes', () => {
+  const ctx = loadPureAppHelpers();
+  vm.runInContext(`
+    map = {
+      getCanvas: () => ({ clientWidth: 1280, clientHeight: 720 }),
+      cameraForBounds: () => ({ center: { lng: 110, lat: 34 }, zoom: 4.1 }),
+      getCenter: () => ({ lng: 110, lat: 34 }),
+      getZoom: () => 4.1,
+    };
+    maplibregl = {
+      LngLatBounds: class { extend() {} },
+      LngLat: { convert: c => c },
+    };
+    anim.fullCoords = [[116.4, 39.9], [108.9, 34.2], [104.0, 30.6]];
+    anim.legs = [
+      { from: stops[0], to: stops[1], modeKey: 'train', pf0: 0, pf1: 0.5, zoom: 5.8, dist: 900 },
+      { from: stops[1], to: stops[2], modeKey: 'train', pf0: 0.5, pf1: 1, zoom: 7.4, dist: 600 },
+    ];
+    anim.mcum = [0, 0.5, 1];
+    anim.mtotal = 1;
+    settings.cameraZoom = 'locked';
+  `, ctx);
+  const lockedTl = vm.runInContext('buildTimeline()', ctx);
+  const lockedIntro = lockedTl.segs.find(s => s.type === 'intro').cam.zoom;
+  const lockedOutro = lockedTl.segs.find(s => s.type === 'pullback').b.zoom;
+  assert.equal(lockedIntro, lockedOutro);
+  for (const s of lockedTl.segs.filter(x => x.type === 'travel')) {
+    assert.equal(s.cruiseZoom, lockedIntro);
+    assert.equal(s.travelZoomDip, 0);
+  }
+  for (const s of lockedTl.segs.filter(x => x.type === 'arrival')) {
+    assert.equal(s.b.zoom, lockedIntro);
+  }
+
+  vm.runInContext("settings.cameraZoom = 'unified';", ctx);
+  const unifiedTl = vm.runInContext('buildTimeline()', ctx);
+  const band = unifiedTl.segs.find(s => s.type === 'travel').cruiseZoom;
+  const bandInt = Math.floor(band);
+  assert.equal(band, bandInt + 0.25);
+  for (const s of unifiedTl.segs.filter(x => x.type === 'travel')) {
+    assert.equal(s.cruiseZoom, band);
+    assert.ok(s.cruiseZoom - s.travelZoomDip > bandInt);
+  }
+  for (const s of unifiedTl.segs.filter(x => x.type === 'arrival')) {
+    assert.ok(s.b.zoom > bandInt && s.b.zoom < bandInt + 0.5);
+  }
+});

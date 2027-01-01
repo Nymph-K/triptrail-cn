@@ -35,6 +35,7 @@ function savePrefs() {
       dynamicCam: settings.dynamicCam, kenBurns: settings.kenBurns,
       outroCard: settings.outroCard, vehiclePack: settings.vehiclePack,
       musicVolume: settings.musicVolume, activePreset: settings.activePreset,
+      cameraZoom: settings.cameraZoom, prewarmTiles: settings.prewarmTiles,
       cityLevel: settings.cityLevel, cities: settings.cities, borders: settings.borders,
       mediaInterval: settings.mediaInterval, mediaRatio: settings.mediaRatio,
       resourceRoot: settings.resourceRoot,
@@ -143,7 +144,8 @@ function stopLabel(s) {
 /* ----------------------------- Settings ----------------------------- */
 const MEDIA_RATIOS = ['original', '3:2', '4:3', '16:9', '1:1', '3:4'];
 const ASPECT_RATIOS = ['16:9', '9:16', '1:1', '4:5', '21:9'];
-const TRAIL_STYLE_IDS = ['aurora', 'comet', 'dash', 'ink', 'track', 'rainbow'];
+const TRAIL_STYLE_IDS = ['aurora', 'comet', 'dash', 'ink', 'track', 'rainbow', 'solid'];
+const CAMERA_ZOOM_MODES = ['unified', 'locked', 'dynamic'];
 const PIN_STYLES = ['modern', 'stamp', 'minimal'];
 const TITLE_STYLES = ['cinematic', 'stamp', 'ink', 'minimal'];
 const HUD_STYLES = ['glass', 'minimal', 'editorial', 'off'];
@@ -168,6 +170,8 @@ const settings = {
   vehiclePack: VEHICLE_PACKS.includes(PREFS.vehiclePack) ? PREFS.vehiclePack : 'studio',
   musicVolume: clamp(PREFS.musicVolume != null ? Number(PREFS.musicVolume) : 0.85, 0, 1),
   activePreset: typeof PREFS.activePreset === 'string' ? PREFS.activePreset : 'cinematic',
+  cameraZoom: CAMERA_ZOOM_MODES.includes(PREFS.cameraZoom) ? PREFS.cameraZoom : 'unified',
+  prewarmTiles: PREFS.prewarmTiles !== false,
   aspect: '16:9',
   accent: '#ff7a3d',
   globe: false,
@@ -657,7 +661,7 @@ function initMap() {
     pitch: settings.pitch ? 42 : 0,
     preserveDrawingBuffer: true,
     attributionControl: { compact: true },
-    maxTileCacheSize: 4096,
+    maxTileCacheSize: 8192,
     maxBounds: settings.region === 'cn' ? CHINA_BOUNDS : undefined,
     minZoom: settings.region === 'cn' ? 2.8 : 0,
   });
@@ -869,15 +873,16 @@ function drawCityLabels(ctx, W, H, dpr, reservedBoxes = [], activeNames = new Se
   const candidates = chinaData.cities
     .filter(c => c.lng >= 72 && c.lng <= 137 && c.lat >= 2 && c.lat <= 55)
     .filter(c => view.contains([c.lng, c.lat]))
-    .filter(c => zoom >= cityMinZoom(c))
-    .sort((a, b) => a.level - b.level || (b.pop || 0) - (a.pop || 0));
+    .map(c => ({ c, fade: clamp((zoom - cityMinZoom(c)) / 0.35, 0, 1) }))
+    .filter(item => item.fade > 0.02)
+    .sort((a, b) => a.c.level - b.c.level || (b.c.pop || 0) - (a.c.pop || 0));
   const placed = reservedBoxes.slice();
   let count = 0;
   const haloColor = mapDark ? 'rgba(5,10,16,.88)' : 'rgba(252,248,242,.9)';
   const textColor = tier => mapDark
     ? (tier === 1 ? '#ffffff' : tier === 2 ? '#e8eff6' : '#cfdae6')
     : (tier === 1 ? '#1c242e' : tier === 2 ? '#34404d' : '#536170');
-  for (const c of candidates) {
+  for (const { c, fade } of candidates) {
     if (count >= 110) break;
     const name = LANG === 'en' ? (c.en || c.name) : c.name;
     if (activeNames.has(name) || activeNames.has(c.name)) continue;
@@ -895,6 +900,8 @@ function drawCityLabels(ctx, W, H, dpr, reservedBoxes = [], activeNames = new Se
     const box = { x: lx - 4 * dpr, y: y - fs * 0.72, w: tw + 8 * dpr, h: fs * 1.44 };
     if (placed.some(b => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y)) continue;
     placed.push(box);
+    ctx.save();
+    ctx.globalAlpha = fade;
     ctx.beginPath();
     ctx.arc(x, y, (tier === 1 ? 2.9 : 2.1) * dpr, 0, Math.PI * 2);
     ctx.fillStyle = tier === 1 ? settings.accent : (mapDark ? 'rgba(245,249,252,.88)' : 'rgba(42,54,66,.75)');
@@ -915,6 +922,7 @@ function drawCityLabels(ctx, W, H, dpr, reservedBoxes = [], activeNames = new Se
     ctx.strokeText(name, lx, y + 0.5 * dpr);
     ctx.fillStyle = textColor(tier);
     ctx.fillText(name, lx, y + 0.5 * dpr);
+    ctx.restore();
     count++;
   }
 }
@@ -2795,6 +2803,7 @@ function configPayload() {
       dynamicCam: settings.dynamicCam, kenBurns: settings.kenBurns,
       outroCard: settings.outroCard, vehiclePack: settings.vehiclePack,
       musicVolume: settings.musicVolume, activePreset: settings.activePreset,
+      cameraZoom: settings.cameraZoom, prewarmTiles: settings.prewarmTiles,
       accent: settings.accent, globe: settings.globe, pitch: settings.pitch,
       labels: settings.labels, cities: settings.cities, borders: settings.borders,
       cityLevel: settings.cityLevel, roads: settings.roads, glow: settings.glow,
@@ -2894,6 +2903,8 @@ async function loadConfigFile(file) {
     if (VEHICLE_PACKS.includes(s.vehiclePack)) settings.vehiclePack = s.vehiclePack;
     if (s.musicVolume != null) settings.musicVolume = clamp(Number(s.musicVolume) || 0, 0, 1);
     if (typeof s.activePreset === 'string') settings.activePreset = s.activePreset;
+    if (CAMERA_ZOOM_MODES.includes(s.cameraZoom)) settings.cameraZoom = s.cameraZoom;
+    if (typeof s.prewarmTiles === 'boolean') settings.prewarmTiles = s.prewarmTiles;
     settings.globe = !!s.globe;
     settings.pitch = !!s.pitch;
     settings.labels = s.labels !== false;
@@ -3532,31 +3543,70 @@ function trailPointAt(frac) {
 }
 
 /* ============================================================ tile prewarm */
-// "Temporarily offline": before recording, sweep the camera along every leg
-// at its cruise zoom so all tiles land in the cache. The real pass then pans
-// over already-cached tiles and never stalls.
-async function prewarmTiles(token) {
+// Preload tiles along the full timeline — including intermediate zoom
+// pyramids for intro/approach/pullback — so neither preview nor export shows
+// missing blocks or popping detail levels.
+async function prewarmTiles(token, tl) {
   const c = map.getCanvas();
-  // total steps across all legs, for a single smooth progress readout
-  const plan = [];
-  for (const leg of anim.legs) {
-    // km covered by one viewport width at this leg's zoom (web-mercator approx)
-    const midLat = leg.path.coords[Math.floor(leg.path.coords.length / 2)][1];
-    const kmPerScreen = 40075 * Math.cos(midLat * Math.PI / 180) / Math.pow(2, leg.zoom) * (c.clientWidth / 512);
-    const steps = clamp(Math.ceil(leg.path.total / (kmPerScreen * 0.9)), 1, 14);
-    plan.push({ leg, steps });
-  }
-  const total = plan.reduce((s, p) => s + p.steps + 1, 0);
-  let done = 0;
-  for (const { leg, steps } of plan) {
-    for (let j = 0; j <= steps; j++) {
-      if (token !== cancelToken) return;
-      const { pos } = pointAt(leg.path, j / steps);
-      map.jumpTo({ center: pos, zoom: leg.zoom, pitch: settings.globe ? 0 : (settings.pitch ? 22 : 8), bearing: 0 });
-      await waitForTiles(700);
-      done++;
-      loading(true, t('caching', { pct: Math.round(done / total * 100) }));
+  const cw = c.clientWidth || 1280;
+  const views = [];
+  const kmWidthAt = (lat, zoom) => 40075 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom) * (cw / 512);
+  const addView = (center, zoom, pitch) => {
+    if (!center || !Number.isFinite(zoom)) return;
+    const zKey = Math.round(zoom * 2);
+    const tol = kmWidthAt(center[1], zoom) * 0.35;
+    if (views.some(v => v.zKey === zKey && haversine(v.center, center) < tol)) return;
+    views.push({ center, zoom, pitch: pitch || 0, zKey });
+  };
+
+  if (tl && Array.isArray(tl.segs)) {
+    for (const seg of tl.segs) {
+      if (seg.type === 'intro') {
+        addView(seg.cam.center, seg.cam.zoom, seg.cam.pitch);
+      } else if (seg.type === 'approach' || seg.type === 'pullback') {
+        const dz = Math.abs(seg.b.zoom - seg.a.zoom);
+        const samples = dz > 0.35 ? Math.min(6, Math.ceil(dz / 0.65)) : 1;
+        for (let k = 0; k <= samples; k++) {
+          const cam = interpCam(seg.a, seg.b, samples ? k / samples : 1);
+          addView(cam.center, cam.zoom, cam.pitch);
+        }
+      } else if (seg.type === 'travel') {
+        const leg = anim.legs[seg.leg];
+        if (!leg) continue;
+        const z = seg.cruiseZoom != null ? seg.cruiseZoom : leg.zoom;
+        const midLat = leg.path.coords[Math.floor(leg.path.coords.length / 2)][1];
+        const kmPerScreen = Math.max(1, kmWidthAt(midLat, z));
+        const steps = clamp(Math.ceil(leg.path.total / (kmPerScreen * 0.72)), 1, 16);
+        for (let j = 0; j <= steps; j++) {
+          const { pos } = pointAt(leg.path, j / steps);
+          addView(pos, z, seg.pitchCruise || 0);
+        }
+      } else if (seg.type === 'arrival') {
+        addView(seg.b.center, seg.b.zoom, seg.b.pitch);
+      } else if (seg.type === 'media') {
+        addView(seg.cam.center, seg.cam.zoom, seg.cam.pitch);
+      }
     }
+  } else {
+    for (const leg of anim.legs) {
+      const midLat = leg.path.coords[Math.floor(leg.path.coords.length / 2)][1];
+      const kmPerScreen = Math.max(1, kmWidthAt(midLat, leg.zoom));
+      const steps = clamp(Math.ceil(leg.path.total / (kmPerScreen * 0.72)), 1, 16);
+      for (let j = 0; j <= steps; j++) {
+        const { pos } = pointAt(leg.path, j / steps);
+        addView(pos, leg.zoom, settings.globe ? 0 : (settings.pitch ? 18 : 0));
+      }
+    }
+  }
+
+  const capped = views.length > 52 ? samplePoints(views, 52) : views;
+  const total = Math.max(1, capped.length);
+  for (let i = 0; i < capped.length; i++) {
+    if (token !== cancelToken) return;
+    const v = capped[i];
+    map.jumpTo({ center: v.center, zoom: v.zoom, pitch: settings.globe ? 0 : v.pitch, bearing: 0 });
+    await waitForTiles(2200);
+    loading(true, t('caching', { pct: Math.round(((i + 1) / total) * 100) }));
   }
 }
 
@@ -3613,16 +3663,38 @@ function legTravelDurationMs(leg) {
   return clamp(2200 + leg.dist * 1.1, 2200, 7000) / settings.pace;
 }
 
+// Anchors cruise zoom at N + 0.25 so gentle motion inside [N+0.15, N+0.40]
+// never crosses .0 or .5, keeping MapLibre on a single integer tile pyramid.
+function computeUnifiedBandZoom(rawZooms, minZoom = 3.0) {
+  const valid = (rawZooms || []).filter(z => Number.isFinite(z)).sort((a, b) => a - b);
+  const mid = valid.length ? valid[Math.floor(valid.length / 2)] : minZoom;
+  const clamped = clamp(mid, Math.max(Number(minZoom) || 3.0, 3.0), 9.2);
+  return Math.floor(clamped) + 0.25;
+}
+
 function buildTimeline() {
   const p = settings.pace;
   const pitchCruise = settings.globe ? 0 : (settings.pitch ? 18 : 0);
   const pitchMax = settings.globe ? 0 : (settings.pitch ? 32 : 8);
   const ov = overviewCam();
+  const zMode = CAMERA_ZOOM_MODES.includes(settings.cameraZoom) ? settings.cameraZoom : 'unified';
+  const rawZooms = anim.legs.map(l => l.zoom);
+  const zBand = zMode === 'locked'
+    ? computeUnifiedBandZoom(rawZooms, Math.floor(ov.zoom) + 0.25)
+    : computeUnifiedBandZoom(rawZooms, ov.zoom + 0.2);
+
+  const introCam = zMode === 'locked' && stops[0]
+    ? { center: [stops[0].lng, stops[0].lat], zoom: zBand, pitch: pitchCruise }
+    : ov;
+  const outroCam = zMode === 'locked'
+    ? { center: ov.center, zoom: zBand, pitch: pitchCruise }
+    : ov;
+
   const segs = []; let clock = 0;
   const add = (type, dur, data) => { segs.push({ type, start: clock, end: clock + dur, ...data }); clock += dur; };
 
-  add('intro', clamp(2400 / Math.min(p, 1.2), 1800, 3400), { cam: ov, reached: 1 });
-  let prevCam = ov;
+  add('intro', clamp(2400 / Math.min(p, 1.2), 1800, 3400), { cam: introCam, reached: 1 });
+  let prevCam = introCam;
   const addMediaSegment = (stop, cam, reached) => {
     if (!stop || !stop.media || !stop.media.length) return;
     const interval = mediaIntervalMs(stop);
@@ -3634,7 +3706,8 @@ function buildTimeline() {
   };
 
   if (stops[0] && stops[0].media && stops[0].media.length && anim.legs.length) {
-    const pc = { center: [stops[0].lng, stops[0].lat], zoom: anim.legs[0].zoom + 0.55, pitch: pitchCruise };
+    const firstZoom = zMode === 'dynamic' ? anim.legs[0].zoom + 0.55 : (zMode === 'unified' ? zBand + 0.15 : zBand);
+    const pc = { center: [stops[0].lng, stops[0].lat], zoom: firstZoom, pitch: pitchCruise };
     add('approach', clamp(750 / p, 350, 950), { a: prevCam, b: pc, caption: '', reached: 1 });
     addMediaSegment(stops[0], pc, 1);
     prevCam = pc;
@@ -3645,22 +3718,25 @@ function buildTimeline() {
     leg.kmStart = kmBefore;
     kmBefore += leg.dist;
     leg.kmEnd = kmBefore;
-    const startCam = { center: trailPointAt(leg.pf0), zoom: leg.zoom, pitch: pitchCruise };
-    const endCam = { center: trailPointAt(leg.pf1), zoom: leg.zoom, pitch: pitchCruise };
-    const stopCam = { center: endCam.center, zoom: leg.zoom + 0.55, pitch: pitchCruise };
+    const cruiseZoom = zMode === 'dynamic' ? leg.zoom : zBand;
+    const stopZoom = zMode === 'dynamic' ? leg.zoom + 0.55 : (zMode === 'unified' ? zBand + 0.15 : zBand);
+    const travelZoomDip = zMode === 'dynamic' ? 0.35 : (zMode === 'unified' ? 0.10 : 0);
+    const startCam = { center: trailPointAt(leg.pf0), zoom: cruiseZoom, pitch: pitchCruise };
+    const endCam = { center: trailPointAt(leg.pf1), zoom: cruiseZoom, pitch: pitchCruise };
+    const stopCam = { center: endCam.center, zoom: stopZoom, pitch: pitchCruise };
     const caption = t('caption', {
       from: stopLabel(leg.from), to: stopLabel(leg.to),
       mode: modeLabel(leg.modeKey), km: Math.round(leg.dist),
     });
     add('approach', clamp(750 / p, 350, 950), { a: prevCam, b: startCam, leg: i, caption, reached: i + 1, stopNote: leg.from.note || '' });
-    add('travel', legTravelDurationMs(leg), { leg: i, caption, pitchCruise, pitchMax, reached: i + 1, stopNote: leg.to.note || '' });
+    add('travel', legTravelDurationMs(leg), { leg: i, caption, pitchCruise, pitchMax, cruiseZoom, travelZoomDip, reached: i + 1, stopNote: leg.to.note || '' });
     add('arrival', clamp(680 / p, 400, 950), { a: endCam, b: stopCam, leg: i, caption, reached: i + 2, stopNote: leg.to.note || '' });
     addMediaSegment(leg.to, stopCam, i + 2);
     prevCam = stopCam;
   });
 
   anim.totalKm = kmBefore;
-  add('pullback', clamp(2400 / p, 1600, 3200), { a: prevCam, b: ov, reached: stops.length });
+  add('pullback', clamp(2400 / p, 1600, 3200), { a: prevCam, b: outroCam, reached: stops.length });
   return { total: clock, segs };
 }
 
@@ -3755,7 +3831,9 @@ function paintFrame(tl, tMs) {
     if (settings.dynamicCam && settings.pitch && !settings.globe) {
       bearing = Math.sin(((anim.heading || 0) * Math.PI) / 180) * 9 * wave;
     }
-    cam = { center: lead, zoom: leg.zoom - 0.35 * wave, pitch: seg.pitchCruise + (seg.pitchMax - seg.pitchCruise) * wave };
+    const cZoom = seg.cruiseZoom != null ? seg.cruiseZoom : leg.zoom;
+    const zDip = seg.travelZoomDip != null ? seg.travelZoomDip : 0.35;
+    cam = { center: lead, zoom: cZoom - zDip * wave, pitch: seg.pitchCruise + (seg.pitchMax - seg.pitchCruise) * wave };
   } else if (seg.type === 'arrival') {
     const leg = anim.legs[seg.leg];
     anim.phase = 'pause'; anim.caption = seg.caption; anim.legIndex = seg.leg;
@@ -3806,7 +3884,7 @@ function runRealtime(tl, token) {
 }
 
 /* ---- offline export: deterministic frame stepping + WebCodecs + mp4 mux ---- */
-function mapFrameSettled(maxWaitMs = 900) {
+function mapFrameSettled(maxWaitMs = 2500) {
   return new Promise(resolve => {
     let done = false;
     const finish = () => { if (!done) { done = true; clearTimeout(cap); resolve(); } };
@@ -4062,18 +4140,19 @@ async function play(record) {
   setSrc('trail', EMPTY);
   setTrailReveal(0);
 
-  if (record) {
-    loading(true, t('caching', { pct: 0 }));
-    await prewarmTiles(token);
-    if (token !== cancelToken) { endPlay(); return; }
-  }
-
   const tl = buildTimeline();
   activeTimeline = tl;
   renderTimelineSegments(tl);
+
+  if (record || settings.prewarmTiles) {
+    loading(true, t('caching', { pct: 0 }));
+    await prewarmTiles(token, tl);
+    if (token !== cancelToken) { endPlay(); return; }
+  }
+
   fitToStops(true);
   loading(true, t('loadingOverview'));
-  await waitForTiles(record ? 5000 : 2000);
+  await waitForTiles(record ? 5000 : 2500);
   loading(false);
   if (token !== cancelToken) { endPlay(); return; }
 
@@ -4743,6 +4822,8 @@ function syncSettingsFromUI() {
   if ($('#chk-dynamic-cam')) settings.dynamicCam = $('#chk-dynamic-cam').checked;
   if ($('#chk-ken-burns')) settings.kenBurns = $('#chk-ken-burns').checked;
   if ($('#chk-outro-card')) settings.outroCard = $('#chk-outro-card').checked;
+  if ($('#sel-camera-zoom')) settings.cameraZoom = CAMERA_ZOOM_MODES.includes($('#sel-camera-zoom').value) ? $('#sel-camera-zoom').value : 'unified';
+  if ($('#chk-prewarm')) settings.prewarmTiles = $('#chk-prewarm').checked;
   if ($('#rng-music-volume')) settings.musicVolume = clamp(parseFloat($('#rng-music-volume').value), 0, 1);
   settings.labels = $('#chk-labels').checked;
   settings.cities = $('#chk-cities').checked;
@@ -5001,6 +5082,8 @@ function applyInitialControls() {
   if ($('#chk-dynamic-cam')) $('#chk-dynamic-cam').checked = !!settings.dynamicCam;
   if ($('#chk-ken-burns')) $('#chk-ken-burns').checked = !!settings.kenBurns;
   if ($('#chk-outro-card')) $('#chk-outro-card').checked = !!settings.outroCard;
+  if ($('#sel-camera-zoom')) $('#sel-camera-zoom').value = settings.cameraZoom;
+  if ($('#chk-prewarm')) $('#chk-prewarm').checked = !!settings.prewarmTiles;
   if ($('#rng-music-volume')) {
     $('#rng-music-volume').value = String(settings.musicVolume);
     if ($('#music-vol-val')) $('#music-vol-val').textContent = `${Math.round(settings.musicVolume * 100)}%`;
@@ -5285,6 +5368,8 @@ function wire() {
   bindCheck('#chk-dynamic-cam', 'dynamicCam');
   bindCheck('#chk-ken-burns', 'kenBurns');
   bindCheck('#chk-outro-card', 'outroCard');
+  bindStyleSelect('#sel-camera-zoom', 'cameraZoom');
+  bindCheck('#chk-prewarm', 'prewarmTiles');
 
   $('#sel-aspect').onchange = e => { settings.aspect = e.target.value; layoutStage(); };
   $('#chk-globe').onchange = e => { settings.globe = e.target.checked; applyProjection(); };

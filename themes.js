@@ -234,6 +234,7 @@
     { id: 'ink', labelKey: 'trailInk' },
     { id: 'track', labelKey: 'trailTrack' },
     { id: 'rainbow', labelKey: 'trailRainbow' },
+    { id: 'solid', labelKey: 'trailSolid' },
   ];
 
   const ACCENT_SWATCHES = [
