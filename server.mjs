@@ -240,10 +240,14 @@ async function resolveNames(dirs, wanted, maxEntries = 80000, deadlineMs = 4500)
   }
 
   const matches = {};
+  const results = [];
   for (const f of wanted) {
     const key = String(f.name || '').toLowerCase();
     const list = byName.get(key);
-    if (!list || !list.length) continue;
+    if (!list || !list.length) {
+      results.push({ name: f.name, size: Number(f.size) || 0, path: '' });
+      continue;
+    }
     // Names repeat across folders (IMG_0001.jpg), so a known size must match;
     // without a size, the first hit is the best available guess.
     const size = Number(f.size) || 0;
@@ -257,9 +261,10 @@ async function resolveNames(dirs, wanted, maxEntries = 80000, deadlineMs = 4500)
         picked = candidate;
       }
     }
-    if (picked) matches[f.name] = picked;
+    if (picked && !matches[f.name]) matches[f.name] = picked;
+    results.push({ name: f.name, size, path: picked });
   }
-  return { matches, scanned, timedOut };
+  return { matches, results, scanned, timedOut };
 }
 
 function readJsonBody(req, limit = 2 * 1024 * 1024) {

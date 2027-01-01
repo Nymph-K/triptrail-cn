@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>TripTrail — 旅行地图动画</title>
+<title>TripTrail — 旅行 Vlog 地图动画工作室</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet" />
 <link rel="preconnect" href="https://webrd01.is.autonavi.com" />
@@ -22,8 +22,8 @@
         <path d="M8.6 16.2 C13.6 13.8 10.4 10.2 15.4 7.8" fill="none" stroke="#e6edf3" stroke-width="1.8" stroke-dasharray="2.4 2.6" stroke-linecap="round"/>
       </svg>
       <div class="brand-text">
-        <h1>TripTrail</h1>
-        <span class="tag" data-i18n="brandTag">旅行地图动画</span>
+        <h1>TripTrail <span class="ver-badge">v2</span></h1>
+        <span class="tag" data-i18n="brandTag">旅行 Vlog 地图动画</span>
       </div>
       <button id="btn-lang" class="lang-toggle" type="button" data-i18n-title="switchLang" aria-label="Switch language / 切换语言">
         <span id="lang-label">EN</span>
@@ -33,286 +33,450 @@
       </button>
     </header>
 
+    <!-- Studio Navigation Tabs -->
+    <nav class="studio-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="route" role="tab" aria-selected="true">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="7" r="2.5" fill="currentColor"/><path d="M8.5 16c4.5-2 2-6 7-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span data-i18n="tabRoute">行程</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="style" role="tab" aria-selected="false">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.2A3.8 3.8 0 0 0 21 10.6C21 6.4 17 3 12 3Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="11" r="1.1" fill="currentColor"/><circle cx="11" cy="7.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor"/></svg>
+        <span data-i18n="tabStyle">风格</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="assets" role="tab" aria-selected="false">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="9.5" r="1.6" fill="currentColor"/><path d="m4 17 5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span data-i18n="tabAssets">素材</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="export" role="tab" aria-selected="false">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 4v10m0 0-4-4m4 4 4-4M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-i18n="tabExport">导出</span>
+      </button>
+    </nav>
+
     <div class="scroll">
-      <!-- Region mode -->
-      <section class="panel region-panel">
-        <div class="panel-head">
-          <h2 data-i18n="regionTitle">地图区域</h2>
-          <span id="region-badge" class="badge">CN</span>
-        </div>
-        <div id="region-switch" class="seg" role="group" data-i18n-aria-label="regionTitle">
-          <button type="button" class="seg-btn active" data-region="cn" aria-pressed="true">
-            <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.8 12h16.4M12 3.8c2.3 2.2 3.4 5 3.4 8.2s-1.1 6-3.4 8.2c-2.3-2.2-3.4-5-3.4-8.2s1.1-6 3.4-8.2Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-            <span data-i18n="regionChina">中国模式</span>
-          </button>
-          <button type="button" class="seg-btn" data-region="global" aria-pressed="false">
-            <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.8 12h16.4" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.8c2.3 2.2 3.4 5 3.4 8.2s-1.1 6-3.4 8.2c-2.3-2.2-3.4-5-3.4-8.2s1.1-6 3.4-8.2Z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-            <span data-i18n="regionGlobal">全球模式</span>
-          </button>
-        </div>
-        <p class="hint" data-i18n="regionHint">中国模式会锁定中国范围，启用中文地图、本地城市库、分级城市标注与省界。</p>
-      </section>
-
-      <!-- Title / subtitle -->
-      <section class="panel">
-        <h2 data-i18n="story">故事</h2>
-        <label class="field">
-          <span data-i18n="storyTitle">标题</span>
-          <input id="inp-title" type="text" data-i18n-placeholder="storyTitlePh" />
-        </label>
-        <label class="field">
-          <span data-i18n="subtitle">副标题</span>
-          <input id="inp-subtitle" type="text" data-i18n-placeholder="subtitlePh" />
-        </label>
-      </section>
-
-      <!-- Stops -->
-      <section class="panel">
-        <h2><span data-i18n="stops">途经点</span> <span id="stop-count" class="pill">0</span></h2>
-        <div class="search">
-          <input id="inp-search" type="text" data-i18n-placeholder="searchPh" autocomplete="off" />
-          <button id="btn-add" class="btn btn-accent" data-i18n="add">添加</button>
-          <div id="search-results" class="results hidden"></div>
-        </div>
-        <p class="hint" data-i18n="stopsHint">也可以点击地图落点。点名称可重命名，拖动序号可调整顺序。</p>
-        <p class="local-hint" data-i18n="localSearchHint">中国城市库支持中文、拼音与英文搜索，无需联网。</p>
-        <p class="local-hint" data-i18n="liveHint">Live Photo：同时选择同名的 JPG/PNG 与 MOV/MP4 会自动配成 Live。</p>
-        <details id="custom-place" class="custom-place">
-          <summary data-i18n="customSummary">手动添加自定义地点</summary>
-          <div class="coord-grid">
-            <label class="coord-name"><span data-i18n="customName">地点名称</span><input id="inp-custom-name" type="text" data-i18n-placeholder="customNamePh" /></label>
-            <label><span data-i18n="customLng">经度</span><input id="inp-custom-lng" type="number" min="-180" max="180" step="any" placeholder="116.397" /></label>
-            <label><span data-i18n="customLat">纬度</span><input id="inp-custom-lat" type="number" min="-90" max="90" step="any" placeholder="39.908" /></label>
+      <!-- ==================== TAB: ROUTE ==================== -->
+      <div class="tab-pane active" data-pane="route">
+        <!-- Region mode -->
+        <section class="panel region-panel">
+          <div class="panel-head">
+            <h2 data-i18n="regionTitle">地图区域</h2>
+            <span id="region-badge" class="badge">CN</span>
           </div>
-          <div class="custom-actions">
-            <button id="btn-add-custom" class="btn btn-ghost small" data-i18n="addCustom">添加到行程</button>
-            <button id="btn-cancel-custom" class="btn btn-ghost small hidden" data-i18n="customCancel">取消编辑</button>
+          <div id="region-switch" class="seg" role="group" data-i18n-aria-label="regionTitle">
+            <button type="button" class="seg-btn active" data-region="cn" aria-pressed="true">
+              <span data-i18n="regionChina">中国模式</span>
+            </button>
+            <button type="button" class="seg-btn" data-region="global" aria-pressed="false">
+              <span data-i18n="regionGlobal">全球模式</span>
+            </button>
           </div>
-          <p class="hint" data-i18n="customHint">坐标使用十进制度；添加后会同时记入本机常用地点，可在搜索中再次找到。</p>
-          <div class="custom-list-head">
-            <span data-i18n="customList">常用地点</span>
-            <span id="custom-count" class="badge">0</span>
-          </div>
-          <div id="custom-list" class="custom-list"></div>
-          <div class="btnrow custom-io">
-            <button id="btn-save-custom" class="btn btn-ghost small" data-i18n="customSaveJson">保存地点 JSON</button>
-            <button id="btn-load-custom" class="btn btn-ghost small" data-i18n="customLoadJson">加载地点 JSON</button>
-          </div>
-          <label class="check custom-replace"><input id="chk-custom-replace" type="checkbox" /> <span data-i18n="customReplace">加载时覆盖现有列表</span></label>
-        </details>
-        <ol id="stops" class="stops"></ol>
-        <button id="btn-clear" class="btn btn-ghost small" data-i18n="clearAll">清空全部</button>
-      </section>
+          <p class="hint" data-i18n="regionHint">中国模式锁定中国范围，启用中文底图、本地城市库、分级城市标注与省界。</p>
+        </section>
 
-      <!-- Route builder / import -->
-      <section class="panel">
-        <h2 data-i18n="buildRoute">路线生成</h2>
-        <label class="field">
-          <span><span data-i18n="describeTrip">用文字描述行程</span> <em data-i18n="replacesStops">（会替换当前途经点）</em></span>
-          <textarea id="inp-trip" rows="3" data-i18n-placeholder="tripPh"></textarea>
-        </label>
-        <div class="btnrow">
-          <button id="btn-build" class="btn btn-accent small">
-            <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 13.8 9.2 20 11 13.8 12.8 12 19 10.2 12.8 4 11 10.2 9.2 Z" fill="currentColor"/><path d="M18.5 3.2 19.2 5.5 21.5 6.2 19.2 6.9 18.5 9.2 17.8 6.9 15.5 6.2 17.8 5.5 Z" fill="currentColor"/></svg>
-            <span data-i18n="buildFromText">从文字生成</span>
-          </button>
-          <button id="btn-import" class="btn btn-ghost small">
-            <svg class="ic" viewBox="0 0 24 24"><path d="M3 6.5 A1.5 1.5 0 0 1 4.5 5 H9 l2 2.5 h8.5 A1.5 1.5 0 0 1 21 9 V17.5 A1.5 1.5 0 0 1 19.5 19 H4.5 A1.5 1.5 0 0 1 3 17.5 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-            <span data-i18n="importFile">GPX / KML / GeoJSON</span>
-          </button>
-        </div>
-        <p class="hint" data-i18n="routeHint">汽车、大巴、骑行、步行使用 OSRM 真实道路；火车目前沿地面走廊（暂无可靠公共铁路路由），飞机使用大圆航线。</p>
-      </section>
-
-      <!-- Project configuration -->
-      <section class="panel">
-        <h2 data-i18n="projectConfig">项目配置</h2>
-        <p class="hint" data-i18n="configHint">保存/载入标题、途经点坐标、路线方式、地图与媒体设置。资源文件以绝对路径链接写入配置，载入时自动恢复。</p>
-        <label class="field">
-          <span data-i18n="resourceRoot">资源文件夹（绝对路径）</span>
+        <!-- Quick trip templates -->
+        <section class="panel">
+          <h2 data-i18n="templateTitle">快速行程模板</h2>
           <div class="path-row">
-            <input id="inp-resource-root" type="text" data-i18n-placeholder="resourceRootPh" spellcheck="false" autocomplete="off" />
-            <button id="btn-pick-root" class="btn btn-ghost small" type="button" data-i18n="browse">浏览…</button>
-          </div>
-        </label>
-        <p class="local-hint" id="resource-root-hint" data-i18n="resourceRootHint">从该文件夹添加的照片、视频、图标和音乐会自动记录绝对路径。</p>
-        <div class="btnrow">
-          <button id="btn-save-config" class="btn btn-ghost small">
-            <svg class="ic" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 4v6h8V4M8 20v-6h8v6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-            <span data-i18n="saveConfig">保存配置</span>
-          </button>
-          <button id="btn-load-config" class="btn btn-ghost small">
-            <svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7.5 10.5 12 15l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span data-i18n="loadConfig">载入配置</span>
-          </button>
-        </div>
-        <div class="path-actions">
-          <button id="btn-resolve-paths" class="btn btn-ghost small" type="button">
-            <svg class="ic" viewBox="0 0 24 24"><path d="M10.4 13.6a3.3 3.3 0 0 0 4.7 0l2.5-2.5a3.3 3.3 0 0 0-4.7-4.7l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M13.6 10.4a3.3 3.3 0 0 0-4.7 0l-2.5 2.5a3.3 3.3 0 0 0 4.7 4.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-            <span data-i18n="bindPaths">补全资源路径</span>
-          </button>
-          <span id="path-status" class="path-status"></span>
-        </div>
-      </section>
-
-      <!-- Look & feel -->
-      <section class="panel">
-        <h2 data-i18n="look">外观</h2>
-        <label class="field">
-          <span data-i18n="mapStyle">地图样式</span>
-          <select id="sel-style">
-            <optgroup label="中国地图" data-i18n-label="chinaMaps">
-              <option value="amap" data-i18n="styleAmap">高德地图 · 中文路网</option>
-              <option value="amap-satellite" data-i18n="styleAmapSat">高德卫星影像</option>
-            </optgroup>
-            <optgroup label="世界地图" data-i18n-label="worldMaps">
-              <option value="satellite" data-i18n="styleEsri">Esri 卫星影像</option>
-              <option value="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json" data-i18n="styleVoyager">Voyager · 彩色地图</option>
-              <option value="https://tiles.versatiles.org/assets/styles/eclipse/style.json" data-i18n="styleEclipse">Eclipse · 深色缤纷</option>
-              <option value="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" data-i18n="styleDark">Dark Matter · 极简深色</option>
-              <option value="https://tiles.openfreemap.org/styles/liberty" data-i18n="styleLiberty">Liberty · 经典配色</option>
-              <option value="https://tiles.openfreemap.org/styles/fiord" data-i18n="styleFiord">Fiord · 深海蓝</option>
-              <option value="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" data-i18n="stylePositron">Positron · 极简浅色</option>
-            </optgroup>
-          </select>
-        </label>
-        <label class="field">
-          <span data-i18n="aspect">画面比例</span>
-          <select id="sel-aspect">
-            <option value="16:9" data-i18n="aspect169">16:9 — YouTube / 横屏</option>
-            <option value="9:16" data-i18n="aspect916">9:16 — 抖音 / Reels / Shorts</option>
-            <option value="1:1" data-i18n="aspect11">1:1 — 方形</option>
-            <option value="4:5" data-i18n="aspect45">4:5 — Instagram 竖版</option>
-          </select>
-        </label>
-        <label class="field">
-          <span data-i18n="accent">主题色</span>
-          <input id="inp-accent" type="color" value="#ff5a3c" />
-        </label>
-        <div class="row">
-          <label class="check"><input id="chk-globe" type="checkbox" /> <span data-i18n="globe">地球视图</span></label>
-          <label class="check"><input id="chk-pitch" type="checkbox" /> <span data-i18n="tilt">3D 倾斜</span></label>
-        </div>
-        <div class="row">
-          <label class="check"><input id="chk-labels" type="checkbox" checked /> <span data-i18n="waypointLabels">途经点名称</span></label>
-          <label class="check"><input id="chk-roads" type="checkbox" checked /> <span data-i18n="realRoutes">真实路线</span></label>
-          <label class="check"><input id="chk-glow" type="checkbox" checked /> <span data-i18n="glow">路线光晕</span></label>
-        </div>
-        <label class="field">
-          <span><span data-i18n="pace">节奏</span> <em id="pace-val">标准</em></span>
-          <input id="rng-pace" type="range" min="0.4" max="2.2" step="0.1" value="1" />
-        </label>
-        <label class="field">
-          <span><span data-i18n="mediaInterval">媒体停留</span> <em id="media-interval-val">3.0 秒</em></span>
-          <input id="rng-media-interval" type="range" min="1" max="10" step="0.5" value="3" />
-        </label>
-        <label class="field">
-          <span data-i18n="mediaRatio">媒体画面比例</span>
-          <select id="sel-media-ratio">
-            <option value="original" data-i18n="mediaRatioOriginal">原始比例（每张独立）</option>
-            <option value="3:2" data-i18n="mediaRatio32">统一 3:2</option>
-            <option value="4:3" data-i18n="mediaRatio43">统一 4:3</option>
-            <option value="16:9" data-i18n="mediaRatio169">统一 16:9</option>
-            <option value="1:1" data-i18n="mediaRatio11">统一 1:1</option>
-            <option value="3:4" data-i18n="mediaRatio34">统一 3:4 竖版</option>
-          </select>
-        </label>
-        <details id="default-icon" class="default-icon">
-          <summary>
-            <span class="icon-label" data-i18n="defaultIconTitle">默认交通工具图标</span>
-            <span class="icon-preview" id="default-icon-preview"></span>
-            <span class="icon-summary" id="default-icon-summary"></span>
-          </summary>
-          <div class="icon-settings">
-            <div class="icon-row">
-              <label><span data-i18n="defaultIconMode">交通工具</span>
-                <select id="sel-default-icon-mode"></select>
-              </label>
-            </div>
-            <div class="icon-actions">
-              <button type="button" class="btn btn-ghost small" id="btn-default-icon-upload" data-i18n="iconUpload">上传图标</button>
-              <button type="button" class="btn btn-ghost small hidden" id="btn-default-icon-clear" data-i18n="iconClear">清除图标</button>
-              <input type="text" class="icon-emoji-input" id="inp-default-icon-emoji" maxlength="12" data-i18n-placeholder="iconEmojiPh" placeholder="或输入 emoji" />
-            </div>
-            <div class="icon-row">
-              <label><span data-i18n="iconSize">大小</span> <input type="number" id="inp-default-icon-size" min="16" max="140" step="1" value="48" disabled /> px</label>
-              <label><span data-i18n="iconFacing">原始朝向</span>
-                <select id="sel-default-icon-facing" disabled>
-                  <option value="right" data-i18n="iconFacingRight">朝右</option>
-                  <option value="left" data-i18n="iconFacingLeft">朝左</option>
-                  <option value="up" data-i18n="iconFacingUp">朝上</option>
-                </select>
-              </label>
-            </div>
-            <div class="icon-row checks">
-              <label class="check"><input type="checkbox" id="chk-default-icon-flip" disabled /> <span data-i18n="iconAutoFlip">东西向自动翻转</span></label>
-              <label class="check"><input type="checkbox" id="chk-default-icon-rotate" disabled /> <span data-i18n="iconRotate">随路线切线旋转</span></label>
-            </div>
-            <p class="hint" data-i18n="defaultIconHint">未单独设置图标的段会使用此默认图标；每段单独设置优先。</p>
-          </div>
-        </details>
-      </section>
-
-      <!-- China display -->
-      <section class="panel">
-        <h2 data-i18n="chinaDisplay">中国地图显示</h2>
-        <label class="field">
-          <span data-i18n="cityTier">城市标注级别</span>
-          <select id="sel-city-level">
-            <option value="auto" data-i18n="tierAuto">自动分级（推荐）</option>
-            <option value="1" data-i18n="tierCapital">仅省会 / 直辖市</option>
-            <option value="2" data-i18n="tierCity">省会 + 地级市</option>
-            <option value="3" data-i18n="tierAll">全部（含区县）</option>
-          </select>
-        </label>
-        <div class="row">
-          <label class="check"><input id="chk-cities" type="checkbox" checked /> <span data-i18n="showCities">显示分级城市</span></label>
-          <label class="check"><input id="chk-borders" type="checkbox" checked /> <span data-i18n="showBorders">省 / 市边界</span></label>
-        </div>
-        <p class="hint" data-i18n="chinaDisplayHint">自动模式会随缩放逐级显示：省会 → 地级市 → 区县；途经点始终显示在最上层。</p>
-      </section>
-
-      <!-- Export -->
-      <section class="panel">
-        <h2 data-i18n="export">导出</h2>
-        <div class="row2">
-          <label class="field">
-            <span data-i18n="format">格式</span>
-            <select id="sel-format">
-              <option value="mp4">MP4 (H.264)</option>
-              <option value="webm">WebM (VP9)</option>
+            <select id="sel-template" class="grow-sel">
+              <option value="" data-i18n="templatePh">选择一条经典路线一键体验…</option>
             </select>
+            <button id="btn-apply-template" class="btn btn-accent small" type="button" data-i18n="templateApply">套用</button>
+          </div>
+        </section>
+
+        <!-- Title / subtitle -->
+        <section class="panel">
+          <h2 data-i18n="story">故事</h2>
+          <label class="field">
+            <span data-i18n="storyTitle">标题</span>
+            <input id="inp-title" type="text" data-i18n-placeholder="storyTitlePh" />
           </label>
           <label class="field">
-            <span data-i18n="quality">画质</span>
-            <select id="sel-quality">
-              <option value="1" data-i18n="qualityStd">标准 · 30 fps</option>
-              <option value="2" data-i18n="qualityHigh">高清 · 2× · 60 fps</option>
-            </select>
+            <span data-i18n="subtitle">副标题</span>
+            <input id="inp-subtitle" type="text" data-i18n-placeholder="subtitlePh" />
           </label>
-        </div>
-        <div class="field">
-          <span><span data-i18n="music">背景音乐</span> <em id="music-name" data-i18n="none">（无）</em></span>
+        </section>
+
+        <!-- Stops -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2><span data-i18n="stops">途经点</span> <span id="stop-count" class="pill">0</span></h2>
+            <div class="history-btns">
+              <button id="btn-undo" class="icon-btn" type="button" data-i18n-title="undo" disabled>
+                <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button id="btn-redo" class="icon-btn" type="button" data-i18n-title="redo" disabled>
+                <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="search">
+            <input id="inp-search" type="text" data-i18n-placeholder="searchPh" autocomplete="off" />
+            <button id="btn-add" class="btn btn-accent" data-i18n="add">添加</button>
+            <div id="search-results" class="results hidden"></div>
+          </div>
+          <p class="hint" data-i18n="stopsHint">也可点击地图落点；拖动序号排序；可直接把照片/视频拖到途经点卡片上。</p>
+          <p class="local-hint" data-i18n="localSearchHint">中国城市库支持中文、拼音与英文搜索，无需联网。</p>
+          <details id="custom-place" class="custom-place">
+            <summary data-i18n="customSummary">自定义地点（增删改查）</summary>
+            <div class="coord-grid">
+              <label class="coord-name"><span data-i18n="customName">地点名称</span><input id="inp-custom-name" type="text" data-i18n-placeholder="customNamePh" /></label>
+              <label><span data-i18n="customLng">经度</span><input id="inp-custom-lng" type="number" min="-180" max="180" step="any" placeholder="116.397" /></label>
+              <label><span data-i18n="customLat">纬度</span><input id="inp-custom-lat" type="number" min="-90" max="90" step="any" placeholder="39.908" /></label>
+            </div>
+            <div class="custom-actions">
+              <button id="btn-add-custom" class="btn btn-ghost small" data-i18n="addCustom">添加到行程</button>
+              <button id="btn-cancel-custom" class="btn btn-ghost small hidden" data-i18n="customCancel">取消编辑</button>
+            </div>
+            <p class="hint" data-i18n="customHint">坐标使用十进制度；添加后会同时记入本机常用地点，可在搜索中再次找到。</p>
+            <div class="custom-list-head">
+              <span data-i18n="customList">常用地点</span>
+              <span id="custom-count" class="badge">0</span>
+            </div>
+            <div id="custom-list" class="custom-list"></div>
+            <div class="btnrow custom-io">
+              <button id="btn-save-custom" class="btn btn-ghost small" data-i18n="customSaveJson">保存地点 JSON</button>
+              <button id="btn-load-custom" class="btn btn-ghost small" data-i18n="customLoadJson">加载地点 JSON</button>
+            </div>
+            <label class="check custom-replace"><input id="chk-custom-replace" type="checkbox" /> <span data-i18n="customReplace">加载时覆盖现有列表</span></label>
+          </details>
+          <ol id="stops" class="stops"></ol>
+          <button id="btn-clear" class="btn btn-ghost small" data-i18n="clearAll">清空全部</button>
+        </section>
+
+        <!-- Route builder / import -->
+        <section class="panel">
+          <h2 data-i18n="buildRoute">路线生成</h2>
+          <label class="field">
+            <span><span data-i18n="describeTrip">用文字描述行程</span> <em data-i18n="replacesStops">（会替换当前途经点）</em></span>
+            <textarea id="inp-trip" rows="3" data-i18n-placeholder="tripPh"></textarea>
+          </label>
           <div class="btnrow">
-            <button id="btn-music" class="btn btn-ghost small">
-              <svg class="ic" viewBox="0 0 24 24"><path d="M9 17.2 V6.2 L19 4 v11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.8" cy="17.4" r="2.3" fill="currentColor"/><circle cx="16.8" cy="15.4" r="2.3" fill="currentColor"/></svg>
-              <span data-i18n="addMusic">添加音乐</span>
+            <button id="btn-build" class="btn btn-accent small">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 13.8 9.2 20 11 13.8 12.8 12 19 10.2 12.8 4 11 10.2 9.2 Z" fill="currentColor"/></svg>
+              <span data-i18n="buildFromText">从文字生成</span>
             </button>
-            <button id="btn-music-clear" class="btn btn-ghost small hidden">
-              <svg class="ic" viewBox="0 0 24 24"><path d="M7 7 17 17 M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              <span data-i18n="remove">移除</span>
-            </button>
-            <button id="btn-music-path" class="btn btn-ghost small hidden" type="button">
-              <svg class="ic" viewBox="0 0 24 24"><path d="M10.4 13.6a3.3 3.3 0 0 0 4.7 0l2.5-2.5a3.3 3.3 0 0 0-4.7-4.7l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M13.6 10.4a3.3 3.3 0 0 0-4.7 0l-2.5 2.5a3.3 3.3 0 0 0 4.7 4.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-              <span data-i18n="bindPath">绑定路径</span>
+            <button id="btn-import" class="btn btn-ghost small">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M3 6.5 A1.5 1.5 0 0 1 4.5 5 H9 l2 2.5 h8.5 A1.5 1.5 0 0 1 21 9 V17.5 A1.5 1.5 0 0 1 19.5 19 H4.5 A1.5 1.5 0 0 1 3 17.5 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+              <span data-i18n="importFile">GPX / KML / GeoJSON</span>
             </button>
           </div>
-        </div>
-        <label class="field">
-          <span><span data-i18n="watermark">水印</span> <em data-i18n="watermarkNote">（可选，默认关闭）</em></span>
-          <input id="inp-watermark" type="text" data-i18n-placeholder="watermarkPh" />
-        </label>
-      </section>
+          <p class="hint" data-i18n="routeHint">汽车、大巴、骑行、步行使用 OSRM 真实道路；火车目前沿地面走廊（暂无可靠公共铁路路由），飞机使用大圆航线。</p>
+        </section>
+      </div>
+
+      <!-- ==================== TAB: STYLE ==================== -->
+      <div class="tab-pane" data-pane="style">
+        <!-- Theme Presets Gallery -->
+        <section class="panel">
+          <h2 data-i18n="presetTitle">一键电影感主题</h2>
+          <div id="preset-gallery" class="preset-gallery"></div>
+        </section>
+
+        <!-- Map & Trail Look -->
+        <section class="panel">
+          <h2 data-i18n="look">外观与视觉</h2>
+          <label class="field">
+            <span data-i18n="mapStyle">地图样式</span>
+            <select id="sel-style">
+              <optgroup label="中国地图" data-i18n-label="chinaMaps">
+                <option value="amap" data-i18n="styleAmap">高德地图 · 中文路网</option>
+                <option value="amap-satellite" data-i18n="styleAmapSat">高德卫星影像</option>
+              </optgroup>
+              <optgroup label="创意滤镜地图（GCJ-02 精准对齐）" data-i18n-label="creativeMaps">
+                <option value="amap-dark" data-i18n="styleAmapDark">高德 · 暗夜黑金</option>
+                <option value="amap-vintage" data-i18n="styleAmapVintage">高德 · 复古羊皮卷</option>
+                <option value="amap-ink" data-i18n="styleAmapInk">高德 · 水墨青绿</option>
+                <option value="blueprint" data-i18n="styleBlueprint">建筑蓝图 · Cyanotype</option>
+              </optgroup>
+              <optgroup label="世界地图" data-i18n-label="worldMaps">
+                <option value="satellite" data-i18n="styleEsri">Esri 卫星影像</option>
+                <option value="esri-natgeo" data-i18n="styleNatGeo">Esri · 国家地理</option>
+                <option value="esri-topo" data-i18n="styleTopo">Esri · 地形山影</option>
+                <option value="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json" data-i18n="styleVoyager">Voyager · 彩色地图</option>
+                <option value="https://tiles.versatiles.org/assets/styles/eclipse/style.json" data-i18n="styleEclipse">Eclipse · 深色缤纷</option>
+                <option value="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" data-i18n="styleDark">Dark Matter · 极简深色</option>
+                <option value="https://tiles.openfreemap.org/styles/liberty" data-i18n="styleLiberty">Liberty · 经典配色</option>
+                <option value="https://tiles.openfreemap.org/styles/fiord" data-i18n="styleFiord">Fiord · 深海蓝</option>
+                <option value="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" data-i18n="stylePositron">Positron · 极简浅色</option>
+              </optgroup>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="trailStyle">路线行进风格</span>
+            <select id="sel-trail-style">
+              <option value="aurora" data-i18n="trailAurora">极光流光（渐变光带）</option>
+              <option value="comet" data-i18n="trailComet">霓虹彗星（粒子拖尾）</option>
+              <option value="dash" data-i18n="trailDash">经典航线虚线</option>
+              <option value="ink" data-i18n="trailInk">墨迹手绘（可变笔触）</option>
+              <option value="track" data-i18n="trailTrack">铁轨双轨（动态箭头）</option>
+              <option value="rainbow" data-i18n="trailRainbow">彩虹渐变丝带</option>
+            </select>
+          </label>
+
+          <div class="field">
+            <span data-i18n="accent">主题色</span>
+            <div class="accent-row">
+              <input id="inp-accent" type="color" value="#ff5a3c" />
+              <div id="accent-swatches" class="swatches"></div>
+            </div>
+          </div>
+
+          <label class="field">
+            <span data-i18n="pinStyle">途经点样式</span>
+            <select id="sel-pin-style">
+              <option value="modern" data-i18n="pinModern">现代毛玻璃胶囊</option>
+              <option value="stamp" data-i18n="pinStamp">复古火漆邮戳</option>
+              <option value="minimal" data-i18n="pinMinimal">极简光环文字</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="titleStyle">片头动画风格</span>
+            <select id="sel-title-style">
+              <option value="cinematic" data-i18n="titleCinematic">电影暗角淡入</option>
+              <option value="stamp" data-i18n="titleStamp">复古旅行徽章</option>
+              <option value="ink" data-i18n="titleInk">水墨卷轴印章</option>
+              <option value="minimal" data-i18n="titleMinimal">左下角极简字幕</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="hudStyle">行进仪表盘 (HUD)</span>
+            <select id="sel-hud-style">
+              <option value="glass" data-i18n="hudGlass">毛玻璃进度条 + 里程表</option>
+              <option value="minimal" data-i18n="hudMinimal">极简底部胶囊</option>
+              <option value="editorial" data-i18n="hudEditorial">纪录片风 + 右上里程</option>
+              <option value="off" data-i18n="hudOff">关闭 HUD</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="mediaFrame">照片卡片边框</span>
+            <select id="sel-media-frame">
+              <option value="cinema" data-i18n="frameCinema">全画幅圆角电影卡</option>
+              <option value="polaroid" data-i18n="framePolaroid">经典拍立得白边</option>
+              <option value="postcard" data-i18n="framePostcard">复古明信片邮戳</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="ornament">画面角标装饰</span>
+            <select id="sel-ornament">
+              <option value="none" data-i18n="ornamentNone">无</option>
+              <option value="compass" data-i18n="ornamentCompass">复古黄铜罗盘（随镜头旋转）</option>
+              <option value="seal" data-i18n="ornamentSeal">国风朱砂山水印章</option>
+            </select>
+          </label>
+        </section>
+
+        <!-- Camera & Atmosphere -->
+        <section class="panel">
+          <h2 data-i18n="atmosphere">镜头与氛围</h2>
+          <div class="row">
+            <label class="check"><input id="chk-vignette" type="checkbox" checked /> <span data-i18n="vignette">电影暗角</span></label>
+            <label class="check"><input id="chk-letterbox" type="checkbox" /> <span data-i18n="letterbox">2.35:1 电影黑边</span></label>
+          </div>
+          <div class="row">
+            <label class="check"><input id="chk-globe" type="checkbox" /> <span data-i18n="globe">地球视图</span></label>
+            <label class="check"><input id="chk-pitch" type="checkbox" /> <span data-i18n="tilt">3D 倾斜</span></label>
+            <label class="check"><input id="chk-dynamic-cam" type="checkbox" checked /> <span data-i18n="dynamicCam">动态航拍偏航</span></label>
+          </div>
+          <div class="row">
+            <label class="check"><input id="chk-labels" type="checkbox" checked /> <span data-i18n="waypointLabels">途经点名称</span></label>
+            <label class="check"><input id="chk-roads" type="checkbox" checked /> <span data-i18n="realRoutes">真实路线</span></label>
+            <label class="check"><input id="chk-glow" type="checkbox" checked /> <span data-i18n="glow">路线光晕</span></label>
+          </div>
+          <label class="field">
+            <span><span data-i18n="pace">节奏</span> <em id="pace-val">标准</em></span>
+            <input id="rng-pace" type="range" min="0.4" max="2.2" step="0.1" value="1" />
+          </label>
+        </section>
+      </div>
+
+      <!-- ==================== TAB: ASSETS ==================== -->
+      <div class="tab-pane" data-pane="assets">
+        <!-- Vehicle Icon Pack & Defaults -->
+        <section class="panel">
+          <h2 data-i18n="vehicleIcon">交通工具图标</h2>
+          <label class="field">
+            <span data-i18n="vehiclePack">交通工具图标包</span>
+            <select id="sel-vehicle-pack">
+              <option value="studio" data-i18n="vehicleStudio">AI 艺术插画（推荐）</option>
+              <option value="minimal" data-i18n="vehicleMinimal">极简矢量剪影</option>
+            </select>
+          </label>
+          <details id="default-icon" class="default-icon" open>
+            <summary>
+              <span class="icon-label" data-i18n="defaultIconTitle">默认交通工具图标</span>
+              <span class="icon-preview" id="default-icon-preview"></span>
+              <span class="icon-summary" id="default-icon-summary"></span>
+            </summary>
+            <div class="icon-settings">
+              <div class="icon-row">
+                <label><span data-i18n="defaultIconMode">交通工具</span>
+                  <select id="sel-default-icon-mode"></select>
+                </label>
+              </div>
+              <div class="icon-actions">
+                <button type="button" class="btn btn-ghost small" id="btn-default-icon-upload" data-i18n="iconUpload">上传图标</button>
+                <button type="button" class="btn btn-ghost small hidden" id="btn-default-icon-link" data-i18n="bindPath">路径</button>
+                <button type="button" class="btn btn-ghost small hidden" id="btn-default-icon-clear" data-i18n="iconClear">清除图标</button>
+                <input type="text" class="icon-emoji-input" id="inp-default-icon-emoji" maxlength="12" data-i18n-placeholder="iconEmojiPh" placeholder="或输入 emoji" />
+              </div>
+              <div class="icon-row">
+                <label><span data-i18n="iconSize">大小</span> <input type="number" id="inp-default-icon-size" min="16" max="140" step="1" value="48" disabled /> px</label>
+                <label><span data-i18n="iconFacing">原始朝向</span>
+                  <select id="sel-default-icon-facing" disabled>
+                    <option value="right" data-i18n="iconFacingRight">朝右</option>
+                    <option value="left" data-i18n="iconFacingLeft">朝左</option>
+                    <option value="up" data-i18n="iconFacingUp">朝上</option>
+                  </select>
+                </label>
+              </div>
+              <div class="icon-row checks">
+                <label class="check"><input type="checkbox" id="chk-default-icon-flip" disabled /> <span data-i18n="iconAutoFlip">东西向自动翻转</span></label>
+                <label class="check"><input type="checkbox" id="chk-default-icon-rotate" disabled /> <span data-i18n="iconRotate">随路线切线旋转</span></label>
+              </div>
+              <p class="hint" data-i18n="defaultIconHint">每种交通工具单独配置默认图标；未单独设置图标的段使用对应交通方式的默认图标，每段设置优先。</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- Media Settings -->
+        <section class="panel">
+          <h2 data-i18n="mediaInterval">媒体停留</h2>
+          <label class="field">
+            <span><span data-i18n="mediaInterval">媒体停留</span> <em id="media-interval-val">3.0 秒</em></span>
+            <input id="rng-media-interval" type="range" min="1" max="10" step="0.5" value="3" />
+          </label>
+          <label class="field">
+            <span data-i18n="mediaRatio">媒体画面比例</span>
+            <select id="sel-media-ratio">
+              <option value="original" data-i18n="mediaRatioOriginal">原始比例（每张独立）</option>
+              <option value="3:2" data-i18n="mediaRatio32">统一 3:2</option>
+              <option value="4:3" data-i18n="mediaRatio43">统一 4:3</option>
+              <option value="16:9" data-i18n="mediaRatio169">统一 16:9</option>
+              <option value="1:1" data-i18n="mediaRatio11">统一 1:1</option>
+              <option value="3:4" data-i18n="mediaRatio34">统一 3:4 竖版</option>
+            </select>
+          </label>
+          <div class="row">
+            <label class="check"><input id="chk-ken-burns" type="checkbox" checked /> <span data-i18n="kenBurns">静态照片缓推 (Ken Burns)</span></label>
+          </div>
+          <p class="local-hint" data-i18n="liveHint">Live Photo：同时选择同名的 JPG/PNG 与 MOV/MP4 会自动配成 Live。</p>
+        </section>
+
+        <!-- China display -->
+        <section class="panel">
+          <h2 data-i18n="chinaDisplay">中国地图显示</h2>
+          <label class="field">
+            <span data-i18n="cityTier">城市标注级别</span>
+            <select id="sel-city-level">
+              <option value="auto" data-i18n="tierAuto">自动分级（推荐）</option>
+              <option value="1" data-i18n="tierCapital">仅省会 / 直辖市</option>
+              <option value="2" data-i18n="tierCity">省会 + 地级市</option>
+              <option value="3" data-i18n="tierAll">全部（含区县）</option>
+            </select>
+          </label>
+          <div class="row">
+            <label class="check"><input id="chk-cities" type="checkbox" checked /> <span data-i18n="showCities">显示分级城市</span></label>
+            <label class="check"><input id="chk-borders" type="checkbox" checked /> <span data-i18n="showBorders">省 / 市边界</span></label>
+          </div>
+          <p class="hint" data-i18n="chinaDisplayHint">自动模式会随缩放逐级显示：省会 → 地级市 → 区县；途经点始终显示在最上层且自动避让。</p>
+        </section>
+      </div>
+
+      <!-- ==================== TAB: EXPORT ==================== -->
+      <div class="tab-pane" data-pane="export">
+        <section class="panel">
+          <h2 data-i18n="export">视频导出</h2>
+          <label class="field">
+            <span data-i18n="aspect">画面比例</span>
+            <select id="sel-aspect">
+              <option value="16:9" data-i18n="aspect169">16:9 — YouTube / B站横屏</option>
+              <option value="9:16" data-i18n="aspect916">9:16 — 抖音 / Reels / Shorts</option>
+              <option value="1:1" data-i18n="aspect11">1:1 — 方形</option>
+              <option value="4:5" data-i18n="aspect45">4:5 — 小红书 / IG 竖版</option>
+              <option value="21:9" data-i18n="aspect219">21:9 — 超宽电影画幅</option>
+            </select>
+          </label>
+          <div class="row2">
+            <label class="field">
+              <span data-i18n="format">格式</span>
+              <select id="sel-format">
+                <option value="mp4">MP4 (H.264)</option>
+                <option value="webm">WebM (VP9)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="quality">画质</span>
+              <select id="sel-quality">
+                <option value="1" data-i18n="qualityStd">标准 · 30 fps</option>
+                <option value="2" data-i18n="qualityHigh">高清 · 2× · 60 fps</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="check"><input id="chk-outro-card" type="checkbox" checked /> <span data-i18n="outroCard">片尾旅程数据卡</span></label>
+          </div>
+          <div class="field">
+            <span><span data-i18n="music">背景音乐</span> <em id="music-name" data-i18n="none">（无）</em></span>
+            <div class="btnrow">
+              <button id="btn-music" class="btn btn-ghost small" type="button">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M9 17.2 V6.2 L19 4 v11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.8" cy="17.4" r="2.3" fill="currentColor"/><circle cx="16.8" cy="15.4" r="2.3" fill="currentColor"/></svg>
+                <span data-i18n="addMusic">添加音乐</span>
+              </button>
+              <button id="btn-music-clear" class="btn btn-ghost small hidden" type="button">
+                <span data-i18n="remove">移除</span>
+              </button>
+              <button id="btn-music-path" class="btn btn-ghost small hidden" type="button">
+                <span data-i18n="bindPath">路径</span>
+              </button>
+            </div>
+          </div>
+          <label class="field">
+            <span><span data-i18n="musicVolume">音量</span> <em id="music-vol-val">85%</em></span>
+            <input id="rng-music-volume" type="range" min="0" max="1" step="0.05" value="0.85" />
+          </label>
+          <label class="field">
+            <span><span data-i18n="watermark">水印</span> <em data-i18n="watermarkNote">（可选，默认关闭）</em></span>
+            <input id="inp-watermark" type="text" data-i18n-placeholder="watermarkPh" />
+          </label>
+        </section>
+
+        <!-- Project configuration -->
+        <section class="panel">
+          <h2 data-i18n="projectConfig">项目配置</h2>
+          <p class="hint" data-i18n="configHint">保存/载入标题、途经点坐标、路线方式、主题风格与媒体设置。资源文件以绝对路径链接写入配置，载入时自动恢复。</p>
+          <label class="field">
+            <span data-i18n="resourceRoot">资源文件夹（绝对路径）</span>
+            <div class="path-row">
+              <input id="inp-resource-root" type="text" data-i18n-placeholder="resourceRootPh" spellcheck="false" autocomplete="off" />
+              <button id="btn-pick-root" class="btn btn-ghost small" type="button" data-i18n="browse">浏览…</button>
+            </div>
+          </label>
+          <p class="local-hint" id="resource-root-hint" data-i18n="resourceRootHint">从该文件夹添加的照片、视频、图标和音乐会自动记录绝对路径。</p>
+          <div class="btnrow">
+            <button id="btn-save-config" class="btn btn-ghost small" type="button">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 4v6h8V4M8 20v-6h8v6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+              <span data-i18n="saveConfig">保存配置</span>
+            </button>
+            <button id="btn-load-config" class="btn btn-ghost small" type="button">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16M12 4v11M7.5 10.5 12 15l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-i18n="loadConfig">载入配置</span>
+            </button>
+          </div>
+          <div class="path-actions">
+            <button id="btn-resolve-paths" class="btn btn-ghost small" type="button">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M10.4 13.6a3.3 3.3 0 0 0 4.7 0l2.5-2.5a3.3 3.3 0 0 0-4.7-4.7l-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M13.6 10.4a3.3 3.3 0 0 0-4.7 0l-2.5 2.5a3.3 3.3 0 0 0 4.7 4.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+              <span data-i18n="bindPaths">补全资源路径</span>
+            </button>
+            <span id="path-status" class="path-status"></span>
+          </div>
+        </section>
+      </div>
     </div>
 
     <footer class="side-foot">
@@ -325,6 +489,7 @@
     <button id="nav-toggle" class="nav-toggle" data-i18n-aria-label="togglePanel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7 H20 M4 12 H20 M4 17 H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
+    <div id="trip-stats" class="trip-stats"></div>
     <div id="stage-inner">
       <div id="mapbox">
         <div id="map"></div>
@@ -334,19 +499,31 @@
     </div>
 
     <div id="toolbar">
-      <button id="btn-play" class="tbtn">
+      <button id="btn-play" class="tbtn" type="button">
         <svg class="ic" viewBox="0 0 24 24"><path d="M8 5.5 18 12 8 18.5 Z" fill="currentColor"/></svg>
-        <span data-i18n="preview">预览</span>
+        <span id="play-label" data-i18n="preview">预览</span>
       </button>
-      <button id="btn-record" class="tbtn rec">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="currentColor"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>
-        <span data-i18n="record">录制视频</span>
-      </button>
-      <button id="btn-stop" class="tbtn" disabled>
+      <button id="btn-stop" class="tbtn" type="button" disabled>
         <svg class="ic" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>
         <span data-i18n="stop">停止</span>
       </button>
-      <span class="spacer"></span>
+
+      <div id="timeline-wrap" class="timeline-wrap">
+        <div class="timeline-track">
+          <div id="timeline-segs" class="timeline-segs"></div>
+          <input id="timeline-scrub" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Timeline scrubber" />
+        </div>
+        <span id="timeline-time" class="timeline-time">00:00 / 00:00</span>
+      </div>
+
+      <button id="btn-snapshot" class="tbtn" type="button" data-i18n-title="snapshot">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M4 7.6H7.4L9 5.6h6l1.6 2H20a1.2 1.2 0 0 1 1.2 1.2V18A1.2 1.2 0 0 1 20 19.2H4A1.2 1.2 0 0 1 2.8 18V8.8A1.2 1.2 0 0 1 4 7.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        <span data-i18n="snapshot">封面截图</span>
+      </button>
+      <button id="btn-record" class="tbtn rec" type="button">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="currentColor"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>
+        <span data-i18n="record">录制视频</span>
+      </button>
       <a id="btn-download" class="tbtn dl hidden" download="triptrail.mp4">
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 4 V14.5 M7.5 10.5 12 15 16.5 10.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19 H19" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
         <span id="dl-label" data-i18n="download">下载视频</span>
@@ -386,6 +563,8 @@
 
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="i18n.js"></script>
+<script src="themes.js"></script>
+<script src="effects.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
