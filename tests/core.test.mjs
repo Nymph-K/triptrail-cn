@@ -216,7 +216,7 @@ test('buildTimeline enforces locked and unified camera zoom modes', () => {
     anim.fullCoords = [[116.4, 39.9], [108.9, 34.2], [104.0, 30.6]];
     anim.legs = [
       { from: stops[0], to: stops[1], modeKey: 'train', pf0: 0, pf1: 0.5, zoom: 5.8, dist: 900 },
-      { from: stops[1], to: stops[2], modeKey: 'train', pf0: 0.5, pf1: 1, zoom: 7.4, dist: 600 },
+      { from: stops[1], to: stops[2], modeKey: 'train', pf0: 0.5, pf1: 1, zoom: 6.4, dist: 600 },
     ];
     anim.mcum = [0, 0.5, 1];
     anim.mtotal = 1;
@@ -246,4 +246,128 @@ test('buildTimeline enforces locked and unified camera zoom modes', () => {
   for (const s of unifiedTl.segs.filter(x => x.type === 'arrival')) {
     assert.ok(s.b.zoom > bandInt && s.b.zoom < bandInt + 0.5);
   }
+});
+
+test('mixed-scale Xinjiang round-trip keeps flight zoom wide and camera lead on screen', () => {
+  const ctx = loadPureAppHelpers();
+  vm.runInContext(`
+    let lastJump = null;
+    map = {
+      getCanvas: () => ({ clientWidth: 1280, clientHeight: 720 }),
+      cameraForBounds: () => ({ center: { lng: 98, lat: 37 }, zoom: 4.1 }),
+      getCenter: () => ({ lng: 98, lat: 37 }),
+      getZoom: () => 4.1,
+      jumpTo: o => { lastJump = o; },
+    };
+    maplibregl = {
+      LngLatBounds: class { extend() {} },
+      LngLat: { convert: c => c },
+    };
+    const shanghai = { name: '上海', lng: 121.47, lat: 31.23, mode: 'plane' };
+    const kashgar = { name: '喀什', lng: 75.99, lat: 39.47, mode: 'plane' };
+    const car1 = { name: '白沙湖', lng: 74.97, lat: 38.74, mode: 'car' };
+    const car2 = { name: '盘龙古道', lng: 75.53, lat: 37.63, mode: 'car' };
+    const kuqa = { name: '库车', lng: 82.92, lat: 41.72, mode: 'car' };
+    const shanghai2 = { name: '上海', lng: 121.47, lat: 31.23, mode: 'plane' };
+    stops = [shanghai, kashgar, car1, car2, kuqa, shanghai2];
+    const gc1 = greatCircle([shanghai.lng, shanghai.lat], [kashgar.lng, kashgar.lat], 24);
+    const gc2 = greatCircle([kuqa.lng, kuqa.lat], [shanghai2.lng, shanghai2.lat], 24);
+    anim.legs = [
+      { from: shanghai, to: kashgar, modeKey: 'plane', path: buildPath(gc1), zoom: 4.6, dist: 4150 },
+      { from: kashgar, to: car1, modeKey: 'car', path: buildPath([[75.99,39.47],[74.97,38.74]]), zoom: 9.2, dist: 120 },
+      { from: car1, to: car2, modeKey: 'car', path: buildPath([[74.97,38.74],[75.53,37.63]]), zoom: 9.6, dist: 130 },
+      { from: car2, to: kuqa, modeKey: 'car', path: buildPath([[75.53,37.63],[82.92,41.72]]), zoom: 7.5, dist: 800 },
+      { from: kuqa, to: shanghai2, modeKey: 'plane', path: buildPath(gc2), zoom: 4.8, dist: 3550 },
+    ];
+    // Build fullCoords + mcum + sIdx/eIdx
+    anim.fullCoords = [];
+    const ls = [], ll = [];
+    for (const l of anim.legs) { ls.push(anim.fullCoords.length); ll.push(l.path.coords.length); anim.fullCoords.push(...l.path.coords); }
+    const mcum = [0];
+    for (let i = 1; i < anim.fullCoords.length; i++) {
+      const a = anim.fullCoords[i - 1], b = anim.fullCoords[i];
+      mcum.push(mcum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+    }
+    anim.mcum = mcum; anim.mtotal = mcum[mcum.length - 1];
+    anim.legs.forEach((l, k) => { l.sIdx = ls[k]; l.eIdx = ls[k] + ll[k] - 1; l.pf0 = mcum[l.sIdx]/anim.mtotal; l.pf1 = mcum[l.eIdx]/anim.mtotal; });
+    settings.cameraZoom = 'unified';
+  `, ctx);
+  const tl = vm.runInContext('buildTimeline()', ctx);
+  const travels = tl.segs.filter(s => s.type === 'travel');
+  const firstFlight = travels[0];
+  const lastFlight = travels[4];
+  assert.ok(firstFlight.cruiseZoom <= 5.25, `first flight zoom too tight: ${firstFlight.cruiseZoom}`);
+  assert.ok(lastFlight.cruiseZoom <= 5.25, `last flight zoom too tight: ${lastFlight.cruiseZoom}`);
+  // Verify car legs share one unified ground tile band (well above flight zoom)
+  assert.equal(travels[1].cruiseZoom, travels[2].cruiseZoom);
+  assert.ok(travels[1].cruiseZoom >= 8.25, `car legs should stay in ground band, got ${travels[1].cruiseZoom}`);
+
+  // Verify camera center stays close to anim.marker throughout both flights (never pushed off-screen)
+  for (const flight of [firstFlight, lastFlight]) {
+    for (const u of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const tMs = flight.start + (flight.end - flight.start) * u;
+      vm.runInContext(`paintFrame(${JSON.stringify(tl)}, ${tMs})`, ctx);
+      const distKm = vm.runInContext('haversine(anim.marker, lastJump.center)', ctx);
+      const vpKm = vm.runInContext(`40075 * Math.cos(anim.marker[1] * Math.PI / 180) / Math.pow(2, lastJump.zoom) * (1280 / 512)`, ctx);
+      assert.ok(distKm <= vpKm * 0.25, `camera lead ${distKm.toFixed(0)}km exceeds 25% of viewport ${vpKm.toFixed(0)}km`);
+    }
+  }
+});
+
+test('effects.js Mercator-exact slicing locks drawn head onto trailPointAt(frac)', () => {
+  const fxCtx = { window: {}, Math, Number, String, Array, Object, Set, Map, JSON };
+  vm.createContext(fxCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'effects.js'), 'utf8'), fxCtx);
+  const fx = fxCtx.window.TRIPTRAIL_FX;
+
+  // Build a long tilted great-circle leg where Haversine != Mercator distance
+  const fullCoords = [];
+  for (let i = 0; i <= 20; i++) {
+    const f = i / 20;
+    fullCoords.push([75 + 46 * f, 31 + 12 * Math.sin(Math.PI * f * 0.8)]);
+  }
+  const mcum = [0];
+  for (let i = 1; i < fullCoords.length; i++) {
+    const x0 = fullCoords[i - 1][0], y0 = Math.log(Math.tan(Math.PI / 4 + fullCoords[i - 1][1] * Math.PI / 360)) * 180 / Math.PI;
+    const x1 = fullCoords[i][0], y1 = Math.log(Math.tan(Math.PI / 4 + fullCoords[i][1] * Math.PI / 360)) * 180 / Math.PI;
+    mcum.push(mcum[i - 1] + Math.hypot(x1 - x0, y1 - y0));
+  }
+  const mtotal = mcum[mcum.length - 1];
+  const leg = {
+    modeKey: 'plane',
+    sIdx: 0, eIdx: 20, pf0: 0, pf1: 1,
+    path: { coords: fullCoords, cum: mcum, total: mtotal },
+  };
+  const project = (lng, lat) => [lng * 10, (50 - lat) * 10];
+  const noop = () => {};
+  const stubCtx = {
+    save: noop, restore: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop,
+    arc: noop, fill: noop, setLineDash: noop,
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+  };
+
+  const frac = 0.43;
+  // Compute trailPointAt(frac) in Mercator space
+  const d = frac * mtotal;
+  let hi = 1;
+  while (hi < mcum.length - 1 && mcum[hi] < d) hi++;
+  const tf = (d - mcum[hi - 1]) / (mcum[hi] - mcum[hi - 1]);
+  const exLng = fullCoords[hi - 1][0] + (fullCoords[hi][0] - fullCoords[hi - 1][0]) * tf;
+  const exLat = fullCoords[hi - 1][1] + (fullCoords[hi][1] - fullCoords[hi - 1][1]) * tf;
+  const [exX, exY] = project(exLng, exLat);
+
+  const res = fx.drawCinematicTrail(stubCtx, 1280, 720, 1, {
+    anim: { legs: [leg], fullCoords, mcum, mtotal, legIndex: 0 },
+    settings: { trailStyle: 'solid', accent: '#ff5a3c', glow: false, globe: false },
+    project,
+    occludedByGlobe: () => false,
+    hexA: c => c,
+    progress: frac,
+    clockMs: 0,
+    editMode: false,
+  });
+  assert.ok(res.head, 'head point must be returned');
+  assert.ok(Math.hypot(res.head.x - exX, res.head.y - exY) < 0.5,
+    `drawn head (${res.head.x.toFixed(2)},${res.head.y.toFixed(2)}) must match trailPointAt (${exX.toFixed(2)},${exY.toFixed(2)})`);
 });

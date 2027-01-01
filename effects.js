@@ -78,75 +78,108 @@
     ctx.stroke();
   }
 
-  function buildLegScreenPts(leg, endFrac, W, dpr, project, occludedByGlobe, liftPlanes) {
-    const coords = leg.path && leg.path.coords;
+  function buildLegScreenPts(leg, endFrac, W, dpr, project, occludedByGlobe, liftPlanes, anim, isGlobe) {
+    const useMerc = anim && anim.fullCoords && anim.mcum && leg.sIdx != null && leg.eIdx != null && leg.eIdx > leg.sIdx;
+    const coords = useMerc ? anim.fullCoords : (leg.path && leg.path.coords);
     if (!coords || coords.length < 2) return { pts: [], shadowPts: [], last: null, lastLiftY: 0 };
     const span = Math.max(1e-6, leg.pf1 - leg.pf0);
     const uEnd = clamp((endFrac - leg.pf0) / span, 0, 1);
     if (uEnd <= 0.0001) return { pts: [], shadowPts: [], last: null, lastLiftY: 0 };
 
+    const i0 = useMerc ? leg.sIdx : 0;
+    const i1 = useMerc ? leg.eIdx : coords.length - 1;
+
     // First pass: estimate screen chord length for natural flight arc lift.
     let liftMax = 0;
     const isPlane = liftPlanes && leg.modeKey === 'plane';
     if (isPlane) {
-      const a0 = coords[0], b0 = coords[coords.length - 1];
+      const a0 = coords[i0], b0 = coords[i1];
       const pa = project(a0[0], a0[1], dpr);
       const pb = project(b0[0], b0[1], dpr);
       const chordPx = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
-      liftMax = clamp(chordPx * 0.16, 16 * dpr, 92 * dpr);
+      liftMax = clamp(chordPx * 0.14, 14 * dpr, 76 * dpr);
     }
 
-    const totalCum = leg.path.cum;
-    const totalDist = leg.path.total || 1;
-    const targetDist = uEnd * totalDist;
     const minStep = 1.5 * dpr;
-    const jumpLimit = W * 0.65;
-
     const pts = [];
     const shadowPts = [];
     let prev = null;
+    let prevLng = null;
     let last = null;
     let lastLiftY = 0;
 
-    const pushPt = (lng, lat, u) => {
+    const pushPt = (lng, lat, u, force = false) => {
       if (occludedByGlobe(lng, lat)) {
         if (pts.length && !pts[pts.length - 1].brk) {
           pts.push({ brk: true });
           if (isPlane) shadowPts.push({ brk: true });
         }
         prev = null;
+        prevLng = null;
         return;
       }
       const p = project(lng, lat, dpr);
       const x = p[0], y = p[1];
-      if (prev && Math.hypot(x - prev.x, y - prev.y) > jumpLimit) {
+      // Only break on genuine antimeridian wraps (or globe back-face jumps),
+      // never on long zoomed-in Mercator line segments.
+      if ((prevLng != null && Math.abs(lng - prevLng) > 180)
+          || (isGlobe && prev && Math.hypot(x - prev.x, y - prev.y) > W * 0.85)) {
         pts.push({ brk: true });
         if (isPlane) shadowPts.push({ brk: true });
         prev = null;
       }
-      if (prev && Math.hypot(x - prev.x, y - prev.y) < minStep && u < uEnd - 0.001) return;
+      if (!force && prev && Math.hypot(x - prev.x, y - prev.y) < minStep && u < uEnd - 0.001) return;
       const lift = isPlane ? Math.sin(Math.PI * u) * liftMax : 0;
       const pt = { x, y: y - lift, rawX: x, rawY: y, u, lift };
       pts.push(pt);
       if (isPlane) shadowPts.push({ x, y });
       prev = { x, y };
+      prevLng = lng;
       last = pt;
       lastLiftY = lift;
     };
 
-    for (let i = 0; i < coords.length; i++) {
-      const d = totalCum[i];
-      if (d <= targetDist) {
-        pushPt(coords[i][0], coords[i][1], clamp(d / totalDist, 0, 1));
-      } else {
-        if (i > 0) {
-          const d0 = totalCum[i - 1];
-          const seg = Math.max(1e-6, d - d0);
-          const f = clamp((targetDist - d0) / seg, 0, 1);
-          const c0 = coords[i - 1], c1 = coords[i];
-          pushPt(c0[0] + (c1[0] - c0[0]) * f, c0[1] + (c1[1] - c0[1]) * f, uEnd);
+    if (useMerc) {
+      // Mercator-exact slicing matches trailPointAt(frac) so the plane stays
+      // locked dead-center on the line tip at all latitudes and zoom levels.
+      const mcum = anim.mcum;
+      const m0 = mcum[i0];
+      const m1 = mcum[i1];
+      const mSpan = Math.max(1e-9, m1 - m0);
+      const targetM = clamp(endFrac, 0, 1) * (anim.mtotal || 1);
+      for (let i = i0; i <= i1; i++) {
+        const m = mcum[i];
+        if (m <= targetM) {
+          pushPt(coords[i][0], coords[i][1], clamp((m - m0) / mSpan, 0, 1), i === i0 || i === i1);
+        } else {
+          if (i > i0) {
+            const mp = mcum[i - 1];
+            const seg = Math.max(1e-9, m - mp);
+            const f = clamp((targetM - mp) / seg, 0, 1);
+            const c0 = coords[i - 1], c1 = coords[i];
+            pushPt(c0[0] + (c1[0] - c0[0]) * f, c0[1] + (c1[1] - c0[1]) * f, uEnd, true);
+          }
+          break;
         }
-        break;
+      }
+    } else {
+      const totalCum = leg.path.cum;
+      const totalDist = leg.path.total || 1;
+      const targetDist = uEnd * totalDist;
+      for (let i = 0; i < coords.length; i++) {
+        const d = totalCum[i];
+        if (d <= targetDist) {
+          pushPt(coords[i][0], coords[i][1], clamp(d / totalDist, 0, 1), i === 0 || i === coords.length - 1);
+        } else {
+          if (i > 0) {
+            const d0 = totalCum[i - 1];
+            const seg = Math.max(1e-6, d - d0);
+            const f = clamp((targetDist - d0) / seg, 0, 1);
+            const c0 = coords[i - 1], c1 = coords[i];
+            pushPt(c0[0] + (c1[0] - c0[0]) * f, c0[1] + (c1[1] - c0[1]) * f, uEnd, true);
+          }
+          break;
+        }
       }
     }
     if (last && pts.length === 1) {
@@ -178,7 +211,7 @@
 
     const drawSingleLeg = (leg, endFrac, isCurrent) => {
       const liftPlanes = !editMode && style !== 'solid';
-      const res = buildLegScreenPts(leg, endFrac, W, dpr, project, occludedByGlobe, liftPlanes);
+      const res = buildLegScreenPts(leg, endFrac, W, dpr, project, occludedByGlobe, liftPlanes, !editMode ? anim : null, !!settings.globe);
       const { pts, shadowPts, last, lastLiftY } = res;
       if (pts.length < 2) return;
       if (isCurrent) {
@@ -442,7 +475,7 @@
       const leg = legs[i];
       if (!editMode && leg.pf0 >= progress) break;
       const endFrac = editMode ? leg.pf1 : Math.min(leg.pf1, progress);
-      const isCurrent = !editMode && progress >= leg.pf0 && progress <= leg.pf1 + 0.0005;
+      const isCurrent = !editMode && (anim.legIndex >= 0 ? anim.legIndex === i : (progress >= leg.pf0 && progress <= leg.pf1 + 0.0005));
       drawSingleLeg(leg, endFrac, isCurrent);
     }
 
@@ -541,9 +574,14 @@
     // Draw collision-free waypoint labels
     if (settings.labels) {
       const labelBoxes = [];
+      const drawnPins = [];
       for (const item of placedItems) {
         const { st, x, y, popScale } = item;
         const name = stopLabel(st);
+        // Round-trip dedup: skip duplicate label when an earlier stop shares
+        // the exact same name and screen coordinate (e.g. start & end Shanghai).
+        if (drawnPins.some(p => p.name === name && Math.hypot(p.x - x, p.y - y) < 10 * dpr)) continue;
+        drawnPins.push({ name, x, y });
         const note = st.note ? String(st.note).trim() : '';
         const fs = (pinStyle === 'minimal' ? 14 : 14.5) * dpr;
         const noteFs = 10 * dpr;

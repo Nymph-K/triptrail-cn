@@ -267,7 +267,7 @@ let lastVideo = null;
 let activeMediaVideo = null;
 let iconTargetId = null;
 let defaultIconMode = PREFS.defaultIconMode && MODES[PREFS.defaultIconMode] ? PREFS.defaultIconMode : 'plane';
-const CHINA_BOUNDS = [[73, 3], [136, 54]];
+const CHINA_BOUNDS = [[58, -2], [150, 58]];
 
 /* ---- Undo / Redo stack for stop edits (keeps live media refs intact) ---- */
 const undoStack = [];
@@ -3526,6 +3526,8 @@ async function precomputeLegs() {
   anim.mtotal = mcum[mcum.length - 1] || 1;
   anim.legs.forEach((leg, k) => {
     const s = legStart[k], e = s + legLen[k] - 1;
+    leg.sIdx = s;
+    leg.eIdx = e;
     leg.pf0 = mcum[s] / anim.mtotal;
     leg.pf1 = mcum[e] / anim.mtotal;
   });
@@ -3679,9 +3681,12 @@ function buildTimeline() {
   const ov = overviewCam();
   const zMode = CAMERA_ZOOM_MODES.includes(settings.cameraZoom) ? settings.cameraZoom : 'unified';
   const rawZooms = anim.legs.map(l => l.zoom);
+  const groundZooms = anim.legs.filter(l => l.modeKey !== 'plane').map(l => l.zoom);
+  const groundBand = computeUnifiedBandZoom(groundZooms.length ? groundZooms : rawZooms, ov.zoom + 0.2);
+  const minAllZoom = rawZooms.length ? Math.min(ov.zoom, ...rawZooms) : ov.zoom;
   const zBand = zMode === 'locked'
-    ? computeUnifiedBandZoom(rawZooms, Math.floor(ov.zoom) + 0.25)
-    : computeUnifiedBandZoom(rawZooms, ov.zoom + 0.2);
+    ? Math.floor(clamp(minAllZoom, 3.0, 9.2)) + 0.25
+    : groundBand;
 
   const introCam = zMode === 'locked' && stops[0]
     ? { center: [stops[0].lng, stops[0].lat], zoom: zBand, pitch: pitchCruise }
@@ -3706,7 +3711,7 @@ function buildTimeline() {
   };
 
   if (stops[0] && stops[0].media && stops[0].media.length && anim.legs.length) {
-    const firstZoom = zMode === 'dynamic' ? anim.legs[0].zoom + 0.55 : (zMode === 'unified' ? zBand + 0.15 : zBand);
+    const firstZoom = zMode === 'dynamic' ? anim.legs[0].zoom + 0.55 : (zMode === 'unified' ? groundBand + 0.15 : zBand);
     const pc = { center: [stops[0].lng, stops[0].lat], zoom: firstZoom, pitch: pitchCruise };
     add('approach', clamp(750 / p, 350, 950), { a: prevCam, b: pc, caption: '', reached: 1 });
     addMediaSegment(stops[0], pc, 1);
@@ -3718,8 +3723,19 @@ function buildTimeline() {
     leg.kmStart = kmBefore;
     kmBefore += leg.dist;
     leg.kmEnd = kmBefore;
-    const cruiseZoom = zMode === 'dynamic' ? leg.zoom : zBand;
-    const stopZoom = zMode === 'dynamic' ? leg.zoom + 0.55 : (zMode === 'unified' ? zBand + 0.15 : zBand);
+    let cruiseZoom;
+    if (zMode === 'dynamic') {
+      cruiseZoom = leg.zoom;
+    } else if (zMode === 'locked') {
+      cruiseZoom = zBand;
+    } else if (leg.modeKey === 'plane' || leg.zoom < groundBand - 1.4) {
+      // Scale-aware unified band: long flights & major jumps use their own
+      // clean integer tile pyramid instead of being trapped at street zoom.
+      cruiseZoom = Math.floor(clamp(leg.zoom, Math.max(3.0, ov.zoom), groundBand)) + 0.25;
+    } else {
+      cruiseZoom = groundBand;
+    }
+    const stopZoom = zMode === 'dynamic' ? leg.zoom + 0.55 : (zMode === 'unified' ? cruiseZoom + 0.15 : zBand);
     const travelZoomDip = zMode === 'dynamic' ? 0.35 : (zMode === 'unified' ? 0.10 : 0);
     const startCam = { center: trailPointAt(leg.pf0), zoom: cruiseZoom, pitch: pitchCruise };
     const endCam = { center: trailPointAt(leg.pf1), zoom: cruiseZoom, pitch: pitchCruise };
@@ -3827,12 +3843,15 @@ function paintFrame(tl, tMs) {
     if (entered || anim.heading == null) anim.heading = brg;
     else anim.heading += (((brg - anim.heading + 540) % 360) - 180) * 0.25;
     anim.alt = wave;
-    const lead = trailPointAt(clamp(frac + 0.18 * wave * span, 0, 1));
+    const cZoom = seg.cruiseZoom != null ? seg.cruiseZoom : leg.zoom;
+    const zDip = seg.travelZoomDip != null ? seg.travelZoomDip : 0.35;
+    const cw = (map && map.getCanvas && map.getCanvas().clientWidth) || 1280;
+    const vpKm = Math.max(10, 40075 * Math.cos((anim.marker[1] * Math.PI) / 180) / Math.pow(2, cZoom) * (cw / 512));
+    const maxLeadRatio = leg.dist > 0 ? Math.min(0.16, (vpKm * 0.18) / leg.dist) : 0;
+    const lead = trailPointAt(clamp(frac + maxLeadRatio * wave * span, leg.pf0, leg.pf1));
     if (settings.dynamicCam && settings.pitch && !settings.globe) {
       bearing = Math.sin(((anim.heading || 0) * Math.PI) / 180) * 9 * wave;
     }
-    const cZoom = seg.cruiseZoom != null ? seg.cruiseZoom : leg.zoom;
-    const zDip = seg.travelZoomDip != null ? seg.travelZoomDip : 0.35;
     cam = { center: lead, zoom: cZoom - zDip * wave, pitch: seg.pitchCruise + (seg.pitchMax - seg.pitchCruise) * wave };
   } else if (seg.type === 'arrival') {
     const leg = anim.legs[seg.leg];
